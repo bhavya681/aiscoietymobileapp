@@ -6,15 +6,19 @@ import type {
   ApiEnvelope,
   CreateMaintenanceResponse,
   MaintenanceRecord,
-  Role,
+  MembershipRole,
+  SocietyMember,
   UpdateRoleResponse,
   UsersResponse,
 } from "@/types/api";
 
-export async function getUsers(): Promise<AdminUser[]> {
+export async function getUsers(): Promise<{ members: AdminUser[]; inviteCode?: string }> {
   const response = await api.get<ApiEnvelope<UsersResponse>>("/admin/users");
 
-  return response.data.users ?? [];
+  return {
+    members: response.data.members ?? response.data.users ?? [],
+    inviteCode: response.data.inviteCode,
+  };
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -23,14 +27,14 @@ export async function deleteUser(id: string): Promise<void> {
 
 export async function updateUserRole(
   id: string,
-  role: Role
-): Promise<AdminUser> {
+  role: "admin" | "resident"
+): Promise<SocietyMember | { _id?: string; role: MembershipRole; flat?: string | null }> {
   const response = await api.put<ApiEnvelope<UpdateRoleResponse>>(
     `/admin/users/${id}/role`,
     { role }
   );
 
-  return response.data.user;
+  return response.data.membership ?? response.data.user ?? { role };
 }
 
 export async function getAdminMaintenance(): Promise<

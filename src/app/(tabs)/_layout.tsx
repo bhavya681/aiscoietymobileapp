@@ -2,12 +2,13 @@ import { Tabs } from "expo-router";
 import {
   History,
   Home,
+  MessageCircle,
   MessageSquareText,
   ReceiptText,
   UserRound,
   type LucideIcon,
 } from "lucide-react-native";
-import { StyleSheet, View } from "react-native";
+import { type ColorValue, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
@@ -18,7 +19,7 @@ function TabIcon({
   focused,
 }: {
   icon: LucideIcon;
-  color: string;
+  color: ColorValue;
   focused: boolean;
 }) {
   const { colors, radius } = useAppTheme();
@@ -34,7 +35,7 @@ function TabIcon({
         backgroundColor: focused ? colors.primarySoft : "transparent",
       }}
     >
-      <Icon size={19} color={color} strokeWidth={focused ? 2.3 : 1.9} />
+      <Icon size={19} color={color as string} strokeWidth={focused ? 2.3 : 1.9} />
     </View>
   );
 }
@@ -96,6 +97,15 @@ export default function TabsLayout() {
           title: "Payments",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon icon={History} color={color} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="society-chat"
+        options={{
+          title: "Society chat",
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon icon={MessageCircle} color={color} focused={focused} />
           ),
         }}
       />

@@ -1,12 +1,13 @@
 import { useColorScheme } from "react-native";
 
 import {
-  palettes,
-  radius,
+  cornerStyles,
+  resolvePalette,
   shadow,
   spacing,
   type,
   type ColorScheme,
+  type RadiusScale,
   type ThemeColors,
 } from "@/constants/theme";
 import { useThemeStore } from "@/store/theme-store";
@@ -17,7 +18,7 @@ export type AppTheme = {
   isDark: boolean;
   colors: ThemeColors;
   spacing: typeof spacing;
-  radius: typeof radius;
+  radius: RadiusScale;
   type: typeof type;
   elevation: ReturnType<typeof shadow>;
 };
@@ -26,6 +27,8 @@ export function useAppTheme(): AppTheme {
   const hydrated = useHydrated();
   const systemScheme = useColorScheme();
   const mode = useThemeStore((state) => state.mode);
+  const accent = useThemeStore((state) => state.accent);
+  const corners = useThemeStore((state) => state.corners);
   const scheme: ColorScheme =
     mode === "system" && hydrated
       ? systemScheme === "dark"
@@ -38,9 +41,9 @@ export function useAppTheme(): AppTheme {
   return {
     scheme,
     isDark: scheme === "dark",
-    colors: palettes[scheme],
+    colors: resolvePalette(scheme, accent),
     spacing,
-    radius,
+    radius: cornerStyles[corners].radius,
     type,
     elevation: shadow(scheme),
   };

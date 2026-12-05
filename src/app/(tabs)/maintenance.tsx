@@ -16,13 +16,13 @@ import { ErrorState } from "@/components/common/error-state";
 import { IconButton } from "@/components/common/misc";
 import { ScrollScreen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
-import { Skeleton } from "@/components/common/skeleton";
+import { ListSkeleton } from "@/components/common/skeleton";
 import { PaymentConfirmSheet } from "@/components/maintenance/payment-confirm-sheet";
 import {
   PaymentReceiptSheet,
   type PaymentReceipt,
 } from "@/components/maintenance/payment-receipt-sheet";
-import { PendingBillCard } from "@/components/maintenance/pending-bill-card";
+import { BillListItem } from "@/components/maintenance/bill-list-item";
 import {
   usePayMaintenance,
   usePendingMaintenance,
@@ -31,12 +31,15 @@ import { useAppTheme } from "@/hooks/use-app-theme";
 import type { MaintenanceRecord, PaymentMethod } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency, formatDate, formatMonth } from "@/utils/format";
+import { downloadInvoicePdf } from "@/utils/pdf";
+import { getAuthToken } from "@/api/client";
 
 export default function MaintenanceScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
   const pendingQuery = usePendingMaintenance();
   const payMutation = usePayMaintenance();
+  const authToken = getAuthToken();
 
   const [selectedRecord, setSelectedRecord] =
     useState<MaintenanceRecord | null>(null);
@@ -102,6 +105,12 @@ export default function MaintenanceScreen() {
     );
   };
 
+  const handleDownloadInvoicePdf = async (maintenanceId: string) => {
+    await downloadInvoicePdf(maintenanceId, authToken).catch(() => {
+      // Error already shown in downloadInvoicePdf
+    });
+  };
+
   return (
     <>
       <ScrollScreen
@@ -127,11 +136,7 @@ export default function MaintenanceScreen() {
         />
 
         {pendingQuery.isLoading && !pending ? (
-          <View style={{ gap: spacing.md }}>
-            <Skeleton height={120} radius={radius.lg} />
-            <Skeleton height={230} radius={radius.lg} />
-            <Skeleton height={230} radius={radius.lg} />
-          </View>
+          <ListSkeleton rows={2} />
         ) : pendingQuery.isError && !pending ? (
           <Card>
             <ErrorState
@@ -214,9 +219,7 @@ export default function MaintenanceScreen() {
                 <AlertBanner
                   tone="danger"
                   title="Overdue balance"
-                  message={`${overdueCount} ${
-                    overdueCount === 1 ? "bill is" : "bills are"
-                  } past the due date. A ₹200 late fee may apply.`}
+                  message={`${overdueCount} ${overdueCount === 1 ? "bill is" : "bills are"} past the due date. Late fees may apply.`}
                 />
               </View>
             ) : null}
@@ -224,11 +227,12 @@ export default function MaintenanceScreen() {
             {records.length > 0 ? (
               <View style={{ gap: spacing.md }}>
                 {records.map((record) => (
-                  <PendingBillCard
+                  <BillListItem
                     key={record._id}
                     record={record}
                     onPay={() => openPayment(record)}
                     onInvoice={() => router.push(`/invoice/${record._id}`)}
+                    onDownloadPdf={() => handleDownloadInvoicePdf(record._id)}
                   />
                 ))}
               </View>

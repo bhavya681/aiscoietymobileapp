@@ -3,13 +3,16 @@ import { Platform } from "react-native";
 /**
  * SocietyAI design tokens.
  *
- * Colours mirror the existing web design system (warm paper / ink / moss in
- * light mode, near-black green / mint in dark mode) so the mobile app feels
- * like the same product rather than a separate template.
+ * The base palette follows the product's warm paper / ink / moss identity in
+ * light mode and a deepnear-black green in dark mode. Accent palettes sit on
+ * top of the base so residents can personalise the app without losing the
+ * semantic colours (success, warning, danger) that carry meaning.
  */
 
 export type ThemeMode = "system" | "light" | "dark";
 export type ColorScheme = "light" | "dark";
+export type AccentKey = "emerald" | "ocean" | "indigo" | "violet" | "amber" | "rose";
+export type CornerStyle = "sharp" | "soft" | "round";
 
 export type ThemeColors = {
   background: string;
@@ -41,6 +44,8 @@ export type ThemeColors = {
   skeleton: string;
   inverse: string;
   inverseForeground: string;
+  /** Two-stop brand gradient used by the logo and hero surfaces. */
+  gradient: [string, string];
 };
 
 export const palettes: Record<ColorScheme, ThemeColors> = {
@@ -74,6 +79,7 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     skeleton: "#e6e7e0",
     inverse: "#111814",
     inverseForeground: "#f2f6f3",
+    gradient: ["#2f9a72", "#14553e"],
   },
   dark: {
     background: "#0a0d0b",
@@ -105,8 +111,169 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     skeleton: "#1d231f",
     inverse: "#f2f6f3",
     inverseForeground: "#111814",
+    gradient: ["#9fe6c4", "#3f9d78"],
   },
 };
+
+type AccentColors = Pick<
+  ThemeColors,
+  | "primary"
+  | "primaryForeground"
+  | "primarySoft"
+  | "accent"
+  | "accentForeground"
+  | "info"
+  | "infoSoft"
+  | "gradient"
+>;
+
+export const accentOptions: { key: AccentKey; label: string }[] = [
+  { key: "emerald", label: "Emerald" },
+  { key: "ocean", label: "Ocean" },
+  { key: "indigo", label: "Indigo" },
+  { key: "violet", label: "Violet" },
+  { key: "amber", label: "Amber" },
+  { key: "rose", label: "Rose" },
+];
+
+export const accents: Record<AccentKey, Record<ColorScheme, AccentColors>> = {
+  emerald: {
+    light: {
+      primary: "#1c6b50",
+      primaryForeground: "#f7fbf9",
+      primarySoft: "#e6efe9",
+      accent: "#e6efe9",
+      accentForeground: "#134e3b",
+      info: "#1c6b50",
+      infoSoft: "#e6efe9",
+      gradient: ["#2f9a72", "#14553e"],
+    },
+    dark: {
+      primary: "#7cc9a5",
+      primaryForeground: "#08130f",
+      primarySoft: "#162a21",
+      accent: "#162a21",
+      accentForeground: "#9fdec2",
+      info: "#7cc9a5",
+      infoSoft: "#162a21",
+      gradient: ["#9fe6c4", "#3f9d78"],
+    },
+  },
+  ocean: {
+    light: {
+      primary: "#1c5fa8",
+      primaryForeground: "#f6faff",
+      primarySoft: "#e7eff9",
+      accent: "#e7eff9",
+      accentForeground: "#123f6b",
+      info: "#1c5fa8",
+      infoSoft: "#e7eff9",
+      gradient: ["#3f8fd6", "#15467a"],
+    },
+    dark: {
+      primary: "#83b8ef",
+      primaryForeground: "#06131f",
+      primarySoft: "#142333",
+      accent: "#142333",
+      accentForeground: "#aacdf4",
+      info: "#83b8ef",
+      infoSoft: "#142333",
+      gradient: ["#a6d0f7", "#4480bf"],
+    },
+  },
+  indigo: {
+    light: {
+      primary: "#5446c4",
+      primaryForeground: "#f8f7ff",
+      primarySoft: "#ecebfb",
+      accent: "#ecebfb",
+      accentForeground: "#3a2e9c",
+      info: "#5446c4",
+      infoSoft: "#ecebfb",
+      gradient: ["#7b6fe0", "#3f339f"],
+    },
+    dark: {
+      primary: "#aaa2f2",
+      primaryForeground: "#0d0a24",
+      primarySoft: "#1d1a33",
+      accent: "#1d1a33",
+      accentForeground: "#c8c3f8",
+      info: "#aaa2f2",
+      infoSoft: "#1d1a33",
+      gradient: ["#c4bdf9", "#6d60cf"],
+    },
+  },
+  violet: {
+    light: {
+      primary: "#8b3ec4",
+      primaryForeground: "#fdf8ff",
+      primarySoft: "#f3eafa",
+      accent: "#f3eafa",
+      accentForeground: "#62258f",
+      info: "#8b3ec4",
+      infoSoft: "#f3eafa",
+      gradient: ["#ab63dd", "#6d2a9e"],
+    },
+    dark: {
+      primary: "#cfa3f0",
+      primaryForeground: "#170724",
+      primarySoft: "#241733",
+      accent: "#241733",
+      accentForeground: "#e2c4f8",
+      info: "#cfa3f0",
+      infoSoft: "#241733",
+      gradient: ["#e0c2f7", "#9358c4"],
+    },
+  },
+  amber: {
+    light: {
+      primary: "#8f5c0f",
+      primaryForeground: "#fffaf0",
+      primarySoft: "#f9efdf",
+      accent: "#f9efdf",
+      accentForeground: "#6f4708",
+      info: "#8f5c0f",
+      infoSoft: "#f9efdf",
+      gradient: ["#c98a2c", "#7c4f08"],
+    },
+    dark: {
+      primary: "#f0c069",
+      primaryForeground: "#1c1204",
+      primarySoft: "#2a2113",
+      accent: "#2a2113",
+      accentForeground: "#f6d79c",
+      info: "#f0c069",
+      infoSoft: "#2a2113",
+      gradient: ["#f7d493", "#bd8c34"],
+    },
+  },
+  rose: {
+    light: {
+      primary: "#b04363",
+      primaryForeground: "#fff7f9",
+      primarySoft: "#fbeaf0",
+      accent: "#fbeaf0",
+      accentForeground: "#7f2744",
+      info: "#b04363",
+      infoSoft: "#fbeaf0",
+      gradient: ["#d06884", "#8c2f4c"],
+    },
+    dark: {
+      primary: "#f0a3b8",
+      primaryForeground: "#240810",
+      primarySoft: "#2b161d",
+      accent: "#2b161d",
+      accentForeground: "#f7c3d1",
+      info: "#f0a3b8",
+      infoSoft: "#2b161d",
+      gradient: ["#f6bccd", "#c96a86"],
+    },
+  },
+};
+
+export function resolvePalette(scheme: ColorScheme, accent: AccentKey): ThemeColors {
+  return { ...palettes[scheme], ...accents[accent][scheme] };
+}
 
 export const spacing = {
   xxs: 2,
@@ -120,14 +287,52 @@ export const spacing = {
   huge: 40,
 } as const;
 
-export const radius = {
-  xs: 6,
-  sm: 9,
-  md: 12,
-  lg: 16,
-  xl: 20,
+export type RadiusScale = {
+  xs: number;
+  sm: number;
+  md: number;
+  lg: number;
+  xl: number;
+  pill: number;
+};
+
+const softRadius: RadiusScale = {
+  xs: 5,
+  sm: 8,
+  md: 10,
+  lg: 14,
+  xl: 18,
   pill: 999,
-} as const;
+};
+
+export const radius: RadiusScale = softRadius;
+
+export const cornerStyles: Record<
+  CornerStyle,
+  { label: string; description: string; radius: RadiusScale }
+> = {
+  sharp: {
+    label: "Sharp",
+    description: "Squared, precise corners",
+    radius: { xs: 3, sm: 5, md: 7, lg: 9, xl: 12, pill: 999 },
+  },
+  soft: {
+    label: "Soft",
+    description: "Balanced, neutral corners",
+    radius: softRadius,
+  },
+  round: {
+    label: "Round",
+    description: "Fully rounded corners",
+    radius: { xs: 9, sm: 13, md: 16, lg: 21, xl: 26, pill: 999 },
+  },
+};
+
+export const cornerOptions: { key: CornerStyle; label: string }[] = [
+  { key: "sharp", label: "Sharp" },
+  { key: "soft", label: "Soft" },
+  { key: "round", label: "Round" },
+];
 
 export const fonts = {
   regular: Platform.select({ ios: "System", android: "sans-serif", default: "System" }),

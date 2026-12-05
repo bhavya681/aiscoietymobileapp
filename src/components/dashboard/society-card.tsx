@@ -5,27 +5,18 @@ import { AppText } from "@/components/common/app-text";
 import { Card } from "@/components/common/card";
 import { SOCIETY } from "@/constants/society";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useAuthStore } from "@/store/auth-store";
 
 const FACTS = [
-  {
-    icon: Clock3,
-    label: "Office hours",
-    value: "Mon – Sat, 9:00 AM – 6:00 PM",
-  },
-  {
-    icon: Waves,
-    label: "Swimming pool",
-    value: "6–10 AM · 4–8 PM",
-  },
-  {
-    icon: ShieldCheck,
-    label: "Visitors",
-    value: "Register at the security desk",
-  },
+  { icon: Clock3, label: "Office hours", value: "Mon – Sat, 9:00 AM – 6:00 PM" },
+  { icon: Waves, label: "Swimming pool", value: "6–10 AM · 4–8 PM" },
+  { icon: ShieldCheck, label: "Visitors", value: "Register at the security desk" },
 ];
 
 export function SocietyCard() {
   const { colors, radius, spacing } = useAppTheme();
+  const active = useAuthStore((s) => s.user?.activeSociety);
+  const name = active?.name ?? SOCIETY.name;
 
   return (
     <Card style={{ gap: spacing.md }}>
@@ -44,10 +35,10 @@ export function SocietyCard() {
         </View>
         <View style={{ flex: 1 }}>
           <AppText variant="bodySmall" weight="600">
-            {SOCIETY.name}
+            {name}
           </AppText>
           <AppText variant="micro" color={colors.mutedForeground}>
-            Society information & policies
+            Active society · information & policies
           </AppText>
         </View>
       </View>
@@ -66,16 +57,8 @@ export function SocietyCard() {
               },
             ]}
           >
-            <fact.icon
-              size={15}
-              color={colors.mutedForeground}
-              strokeWidth={1.9}
-            />
-            <AppText
-              variant="caption"
-              color={colors.mutedForeground}
-              style={{ flex: 1 }}
-            >
+            <fact.icon size={15} color={colors.mutedForeground} strokeWidth={1.9} />
+            <AppText variant="caption" color={colors.mutedForeground} style={{ flex: 1 }}>
               {fact.label}
             </AppText>
             <AppText variant="caption" weight="500" style={{ textAlign: "right" }}>
@@ -93,8 +76,5 @@ export function SocietyCard() {
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  row: { flexDirection: "row", alignItems: "center" },
 });

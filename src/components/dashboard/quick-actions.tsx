@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
+import { Card } from "@/components/common/card";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 export type QuickAction = {
@@ -9,86 +10,72 @@ export type QuickAction = {
   label: string;
   icon: LucideIcon;
   onPress: () => void;
-  tone?: "primary" | "warning" | "success" | "inverse";
 };
 
 export function QuickActions({ actions }: { actions: QuickAction[] }) {
   const { colors, radius } = useAppTheme();
 
   return (
-    <View style={styles.row}>
-      {actions.map((action) => {
-        const palette = getTone(action.tone ?? "primary", colors);
-
-        return (
+    <Card padded={false} style={styles.container}>
+      {actions.map((action, index) => (
+        <View
+          key={action.key}
+          style={[
+            styles.cellWrap,
+            index > 0
+              ? {
+                  borderLeftWidth: StyleSheet.hairlineWidth,
+                  borderLeftColor: colors.border,
+                }
+              : null,
+          ]}
+        >
           <Pressable
-            key={action.key}
             accessibilityRole="button"
             accessibilityLabel={action.label}
             onPress={action.onPress}
-            style={({ pressed }) => [
-              styles.item,
-              { opacity: pressed ? 0.55 : 1 },
-            ]}
+            style={({ pressed }) => [styles.cell, { opacity: pressed ? 0.6 : 1 }]}
           >
             <View
               style={{
-                width: 46,
-                height: 46,
-                borderRadius: radius.md,
-                backgroundColor: palette.background,
+                width: 38,
+                height: 38,
+                borderRadius: radius.sm,
+                backgroundColor: colors.primarySoft,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <action.icon
-                size={19}
-                color={palette.foreground}
-                strokeWidth={1.9}
-              />
+              <action.icon size={18} color={colors.primary} strokeWidth={1.9} />
             </View>
             <AppText
               variant="caption"
-              weight="500"
+              weight="600"
               align="center"
               numberOfLines={2}
-              style={{ lineHeight: 15 }}
+              style={{ lineHeight: 14, color: colors.mutedForeground }}
             >
               {action.label}
             </AppText>
           </Pressable>
-        );
-      })}
-    </View>
+        </View>
+      ))}
+    </Card>
   );
 }
 
-function getTone(
-  tone: "primary" | "warning" | "success" | "inverse",
-  colors: ReturnType<typeof useAppTheme>["colors"]
-) {
-  switch (tone) {
-    case "warning":
-      return { background: colors.warningSoft, foreground: colors.warning };
-    case "success":
-      return { background: colors.successSoft, foreground: colors.success };
-    case "inverse":
-      return { background: colors.muted, foreground: colors.foreground };
-    case "primary":
-    default:
-      return { background: colors.primarySoft, foreground: colors.primary };
-  }
-}
-
 const styles = StyleSheet.create({
-  row: {
+  container: {
     flexDirection: "row",
-    gap: 6,
+    alignItems: "stretch",
   },
-  item: {
+  cellWrap: {
     flex: 1,
+  },
+  cell: {
     alignItems: "center",
     gap: 7,
-    paddingVertical: 4,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
   },
 });

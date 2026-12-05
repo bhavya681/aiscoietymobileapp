@@ -141,7 +141,7 @@ export function PaymentConfirmSheet({
               color={colors.mutedForeground}
               style={{ flex: 1, lineHeight: 17 }}
             >
-              SocietyAI records the payment details you provide. It does not move
+              homora records the payment details you provide. It does not move
               money from your bank account. The society office verifies every
               entry.
             </AppText>

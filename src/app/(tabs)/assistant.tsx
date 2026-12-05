@@ -1,7 +1,6 @@
 import {
   BookOpen,
   CheckCircle2,
-  MessageSquareText,
   Trash2,
   TrendingUp,
 } from "lucide-react-native";
@@ -18,8 +17,10 @@ import {
 
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
+import { BrandMark } from "@/components/common/brand-mark";
 import { IconButton } from "@/components/common/misc";
 import { Screen } from "@/components/common/screen";
+import { ChatSkeleton } from "@/components/common/skeleton";
 import { ChatComposer } from "@/components/assistant/chat-composer";
 import { MessageBubble } from "@/components/assistant/message-bubble";
 import { SuggestionChips } from "@/components/assistant/suggestion-chips";
@@ -27,9 +28,11 @@ import { TypingIndicator } from "@/components/assistant/typing-indicator";
 import { QUICK_PROMPTS } from "@/constants/society";
 import { useAssistant } from "@/features/assistant/use-assistant";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { formatCurrency } from "@/utils/format";
 
 export default function AssistantScreen() {
+  const hydrated = useHydrated();
   const { colors, radius, spacing } = useAppTheme();
   const {
     messages,
@@ -83,6 +86,14 @@ export default function AssistantScreen() {
     );
   };
 
+  if (!hydrated) {
+    return (
+      <Screen edges={["top"]}>
+        <ChatSkeleton />
+      </Screen>
+    );
+  }
+
   return (
     <Screen edges={["top"]}>
       <KeyboardAvoidingView
@@ -101,18 +112,7 @@ export default function AssistantScreen() {
             borderBottomColor: colors.border,
           }}
         >
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: radius.md,
-              backgroundColor: colors.primarySoft,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <MessageSquareText size={19} color={colors.primary} strokeWidth={1.9} />
-          </View>
+          <BrandMark size={40} />
 
           <View style={{ flex: 1, gap: 1 }}>
             <AppText weight="600" style={{ fontSize: 17, letterSpacing: -0.3 }}>
@@ -185,22 +185,7 @@ export default function AssistantScreen() {
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <View
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: radius.md,
-                      backgroundColor: colors.primarySoft,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <MessageSquareText
-                      size={21}
-                      color={colors.primary}
-                      strokeWidth={1.9}
-                    />
-                  </View>
+                  <BrandMark size={44} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText
                       variant="micro"

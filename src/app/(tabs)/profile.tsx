@@ -1,11 +1,12 @@
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import {
+  Building2,
   Info,
   KeyRound,
   LogOut,
-  Monitor,
   Moon,
+  Palette,
   ShieldCheck,
   Sun,
   Trash2,
@@ -22,38 +23,34 @@ import { ListRow } from "@/components/common/list-row";
 import { ScrollScreen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { SectionHeader } from "@/components/common/section-header";
-import { SegmentedControl } from "@/components/common/segmented-control";
+import { ProfileSkeleton } from "@/components/common/skeleton";
+import { ThemeSwitch } from "@/components/common/theme-switch";
 import { ChangePasswordSheet } from "@/components/profile/change-password-sheet";
 import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { ProfileCard } from "@/components/profile/profile-card";
 import { APP_NAME } from "@/constants/config";
 import { SOCIETY } from "@/constants/society";
-import type { ThemeMode } from "@/constants/theme";
+import { accentOptions } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 import { errorMessage } from "@/utils/errors";
 
-const THEME_OPTIONS = [
-  { key: "system" as const, label: "System" },
-  { key: "light" as const, label: "Light" },
-  { key: "dark" as const, label: "Dark" },
-];
-
-const THEME_NOTES: Record<ThemeMode, string> = {
-  system: "Follows your device appearance setting.",
-  light: "Always use the light palette.",
-  dark: "Always use the dark palette.",
-};
+const MODE_LABELS = {
+  system: "System theme",
+  light: "Light theme",
+  dark: "Dark theme",
+} as const;
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, isDark, spacing } = useAppTheme();
   const user = useAuthStore((state) => state.user);
+  const hydrated = useAuthStore((state) => state.hydrated);
   const signOut = useAuthStore((state) => state.signOut);
   const deleteAccount = useAuthStore((state) => state.deleteAccount);
   const mode = useThemeStore((state) => state.mode);
-  const setMode = useThemeStore((state) => state.setMode);
+  const accent = useThemeStore((state) => state.accent);
 
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -61,8 +58,12 @@ export default function ProfileScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  if (!user) {
-    return null;
+  if (!hydrated || !user) {
+    return (
+      <ScrollScreen>
+        <ProfileSkeleton />
+      </ScrollScreen>
+    );
   }
 
   const version = Constants.expoConfig?.version ?? "1.0.0";
@@ -126,6 +127,19 @@ export default function ProfileScreen() {
 
       <ProfileCard user={user} onEdit={() => setEditing(true)} />
 
+      <SectionHeader title="Society" />
+      <Card style={{ paddingVertical: 0 }}>
+        <ListRow
+          title="My societies"
+          subtitle={`${user.activeSociety?.name ?? "No active society"} · ${
+            user.societies?.length ?? 0
+          } membership${(user.societies?.length ?? 0) === 1 ? "" : "s"}`}
+          icon={Building2}
+          onPress={() => router.push("/societies")}
+          last
+        />
+      </Card>
+
       <SectionHeader title="Account" />
       <Card style={{ paddingVertical: 0 }}>
         <ListRow
@@ -143,34 +157,33 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <SectionHeader title="Appearance" />
-      <Card style={{ gap: spacing.md }}>
-        <SegmentedControl
-          options={THEME_OPTIONS}
-          value={mode}
-          onChange={setMode}
+      <SectionHeader title="Preferences" />
+      <Card style={{ paddingVertical: 0 }}>
+        <ListRow
+          title={isDark ? "Dark mode is on" : "Dark mode is off"}
+          subtitle="Tap the switch to change instantly"
+          icon={isDark ? Moon : Sun}
+          right={<ThemeSwitch compact />}
+          showChevron={false}
         />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {mode === "system" ? (
-            <Monitor size={14} color={colors.mutedForeground} />
-          ) : mode === "light" ? (
-            <Sun size={14} color={colors.mutedForeground} />
-          ) : (
-            <Moon size={14} color={colors.mutedForeground} />
-          )}
-          <AppText variant="caption" color={colors.mutedForeground}>
-            {THEME_NOTES[mode]}
-          </AppText>
-        </View>
+        <ListRow
+          title="Appearance"
+          subtitle={`${MODE_LABELS[mode]} · ${
+            accentOptions.find((option) => option.key === accent)?.label ?? "Emerald"
+          } accent`}
+          icon={Palette}
+          onPress={() => router.push("/appearance")}
+          last
+        />
       </Card>
 
-      {user.role === "admin" ? (
+      {canManageActiveSociety(user) ? (
         <>
           <SectionHeader title="Administration" />
           <Card style={{ paddingVertical: 0 }}>
             <ListRow
               title="Admin panel"
-              subtitle="Residents, ledger and maintenance"
+              subtitle="Members, ledger and maintenance"
               icon={ShieldCheck}
               onPress={() => router.push("/admin")}
               last

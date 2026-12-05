@@ -7,12 +7,17 @@ import {
   getUsers,
   updateUserRole,
 } from "@/api/admin";
-import type { Role } from "@/types/api";
+import { generateBills } from "@/api/billing";
+import type { GenerateBillsInput } from "@/types/api";
 
 export const adminKeys = {
   all: ["admin"] as const,
   users: ["admin", "users"] as const,
   maintenance: ["admin", "maintenance"] as const,
+  billing: {
+    all: ["admin", "billing"] as const,
+    generate: ["admin", "billing", "generate"] as const,
+  },
 };
 
 export function useAdminUsers(enabled = true) {
@@ -48,18 +53,9 @@ export function useUpdateUserRole() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, role }: { id: string; role: Role }) =>
+    mutationFn: ({ id, role }: { id: string; role: "admin" | "resident" }) =>
       updateUserRole(id, role),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(adminKeys.users, (previous) => {
-        if (!Array.isArray(previous)) {
-          return previous;
-        }
-
-        return previous.map((user) =>
-          user._id === updated._id ? { ...user, ...updated } : user
-        );
-      });
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.users });
     },
   });
@@ -72,6 +68,20 @@ export function useDeleteUser() {
     mutationFn: (id: string) => deleteUser(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.all });
+    },
+  });
+}
+
+export function useGenerateBills() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ input, idempotencyKey }: { input: GenerateBillsInput; idempotencyKey?: string }) =>
+      generateBills(input, idempotencyKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.maintenance });
+      queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+      queryClient.invalidateQueries({ queryKey: adminKeys.billing.all });
     },
   });
 }

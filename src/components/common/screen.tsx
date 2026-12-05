@@ -55,6 +55,7 @@ export function Screen({
 
 type ScrollScreenProps = {
   children: React.ReactNode;
+  header?: React.ReactNode;
   edges?: Edge[];
   contentContainerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
@@ -66,6 +67,7 @@ type ScrollScreenProps = {
 
 export function ScrollScreen({
   children,
+  header,
   edges = ["top"],
   contentContainerStyle,
   style,
@@ -78,7 +80,20 @@ export function ScrollScreen({
 
   return (
     <Screen edges={edges} style={style} keyboard={keyboard}>
+      {header ? (
+        <View
+          style={{
+            paddingHorizontal: spacing.xl,
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.sm,
+            backgroundColor: colors.background,
+          }}
+        >
+          {header}
+        </View>
+      ) : null}
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}

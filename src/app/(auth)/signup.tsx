@@ -2,6 +2,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
+  Building2,
+  KeyRound,
   Lock,
   Mail,
   MapPin,
@@ -9,8 +11,8 @@ import {
   UserRound,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { Pressable, View } from "react-native";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { Alert, Pressable, View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
@@ -18,6 +20,9 @@ import { BrandLockup } from "@/components/common/brand-mark";
 import { Button } from "@/components/common/button";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { ScrollScreen, Spacer } from "@/components/common/screen";
+import { SegmentedControl } from "@/components/common/segmented-control";
+import { FormSkeleton } from "@/components/common/skeleton";
+import { ThemeSwitch } from "@/components/common/theme-switch";
 import { TextField } from "@/components/common/text-field";
 import {
   signupSchema,
@@ -31,6 +36,7 @@ export default function SignupScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const signUp = useAuthStore((state) => state.signUp);
+  const hydrated = useAuthStore((state) => state.hydrated);
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
@@ -44,11 +50,16 @@ export default function SignupScreen() {
       email: "",
       phone: "",
       address: "",
+      societyMode: "create",
+      societyName: "",
+      inviteCode: "",
       password: "",
       confirmPassword: "",
     },
     mode: "onTouched",
   });
+
+  const societyMode = useWatch({ control, name: "societyMode" });
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -60,13 +71,32 @@ export default function SignupScreen() {
         phone: values.phone,
         address: values.address,
         password: values.password,
+        societyMode: values.societyMode,
+        societyName:
+          values.societyMode === "create" ? values.societyName?.trim() : undefined,
+        inviteCode:
+          values.societyMode === "join"
+            ? values.inviteCode?.trim().toUpperCase()
+            : undefined,
       });
 
-      router.replace("/(tabs)");
+      Alert.alert(
+        "Account created",
+        "Your account is ready. Sign in to continue.",
+        [{ text: "OK", onPress: () => router.replace("/(auth)/login") }]
+      );
     } catch (error) {
       setFormError(errorMessage(error));
     }
   });
+
+  if (!hydrated) {
+    return (
+      <ScrollScreen keyboard bottomInset={false} edges={["top"]}>
+        <FormSkeleton fields={6} />
+      </ScrollScreen>
+    );
+  }
 
   return (
     <ScrollScreen keyboard bottomInset={false} edges={["top"]}>
@@ -75,7 +105,8 @@ export default function SignupScreen() {
         onBack={() => router.back()}
         eyebrow="Resident access"
         title="Create your account"
-        subtitle="Register with the details your society has on file."
+        subtitle="Register with your details and create or join a society."
+        right={<ThemeSwitch compact />}
       />
 
       <View style={{ gap: spacing.md, paddingTop: spacing.sm }}>
@@ -153,7 +184,7 @@ export default function SignupScreen() {
             <TextField
               label="Flat / address"
               icon={MapPin}
-              placeholder="Flat B-402, Palm Grove Residency"
+              placeholder="Flat B-402"
               autoComplete="street-address"
               textContentType="fullStreetAddress"
               multiline
@@ -164,6 +195,61 @@ export default function SignupScreen() {
             />
           )}
         />
+
+        <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
+          <AppText variant="label" color={colors.mutedForeground}>
+            Society
+          </AppText>
+          <Controller
+            control={control}
+            name="societyMode"
+            render={({ field: { onChange, value } }) => (
+              <SegmentedControl
+                options={[
+                  { key: "create" as const, label: "Create new" },
+                  { key: "join" as const, label: "Join existing" },
+                ]}
+                value={value}
+                onChange={onChange}
+              />
+            )}
+          />
+
+          {societyMode === "create" ? (
+            <Controller
+              control={control}
+              name="societyName"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Society name"
+                  icon={Building2}
+                  placeholder="Palm Grove Residency"
+                  value={value ?? ""}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.societyName?.message}
+                />
+              )}
+            />
+          ) : (
+            <Controller
+              control={control}
+              name="inviteCode"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <TextField
+                  label="Invite code"
+                  icon={KeyRound}
+                  placeholder="A1B2C3D4"
+                  autoCapitalize="characters"
+                  value={value ?? ""}
+                  onChangeText={(text) => onChange(text.toUpperCase())}
+                  onBlur={onBlur}
+                  error={errors.inviteCode?.message}
+                />
+              )}
+            />
+          )}
+        </View>
 
         <Controller
           control={control}
@@ -222,8 +308,7 @@ export default function SignupScreen() {
         />
 
         <AppText variant="caption" color={colors.mutedForeground} align="center">
-          New accounts are created as residents. A society admin can grant
-          administrator access later.
+          Signup does not sign you in. Use your email and password on the next screen.
         </AppText>
 
         <Spacer height={spacing.xl} />

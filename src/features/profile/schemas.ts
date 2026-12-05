@@ -34,15 +34,39 @@ export const signupSchema = z
       .trim()
       .min(5, "Enter your flat or address.")
       .max(200, "Address is too long."),
+    societyMode: z.enum(["create", "join"]),
+    societyName: z.string().trim().max(120).optional(),
+    inviteCode: z.string().trim().max(32).optional(),
     password: z
       .string()
       .min(8, "Use at least 8 characters.")
       .max(72, "Password is too long."),
     confirmPassword: z.string().min(1, "Confirm your password."),
   })
-  .refine((values) => values.password === values.confirmPassword, {
-    message: "Passwords do not match.",
-    path: ["confirmPassword"],
+  .superRefine((values, ctx) => {
+    if (values.password !== values.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Passwords do not match.",
+        path: ["confirmPassword"],
+      });
+    }
+
+    if (values.societyMode === "create" && !values.societyName?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Society name is required.",
+        path: ["societyName"],
+      });
+    }
+
+    if (values.societyMode === "join" && !values.inviteCode?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invite code is required.",
+        path: ["inviteCode"],
+      });
+    }
   });
 
 export type SignupFormValues = z.infer<typeof signupSchema>;

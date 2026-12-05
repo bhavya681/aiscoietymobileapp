@@ -1,9 +1,7 @@
-import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as Sharing from "expo-sharing";
 import { FileDown, ReceiptText, Share2 } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { Badge } from "@/components/common/badge";
@@ -15,13 +13,14 @@ import { IconButton } from "@/components/common/misc";
 import { ScrollScreen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { SectionHeader } from "@/components/common/section-header";
-import { Skeleton } from "@/components/common/skeleton";
+import { DetailSkeleton } from "@/components/common/skeleton";
 import { SOCIETY } from "@/constants/society";
 import { useAdminUsers } from "@/features/admin/queries";
 import { useInvoice } from "@/features/maintenance/queries";
+import { useBill } from "@/features/billing/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuthStore } from "@/store/auth-store";
-import type { Invoice, MaintenanceRecord } from "@/types/api";
+import type { Invoice, MaintenanceRecord, Bill } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import {
   formatCurrency,
@@ -32,6 +31,8 @@ import {
   paymentMethodLabel,
   titleCase,
 } from "@/utils/format";
+import { downloadInvoicePdf } from "@/utils/pdf";
+import { getAuthToken } from "@/api/client";
 
 export default function InvoiceScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -40,22 +41,26 @@ export default function InvoiceScreen() {
   const user = useAuthStore((state) => state.user);
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const query = useInvoice(id);
+  const billQuery = useBill(id);
   const [sharing, setSharing] = useState(false);
+  const authToken = getAuthToken();
 
   const invoice = query.data?.invoice ?? null;
   const record = query.data?.maintenance ?? null;
+  const bill = billQuery.data;
 
-  // Admins can open a resident's invoice. Look the owner up so the receipt is
-  // billed to the resident, not to the admin who is viewing it.
-  const adminUsersQuery = useAdminUsers(user?.role === "admin");
-  const billedTo =
-    (user?.role === "admin"
-      ? adminUsersQuery.data?.find(
-          (resident) => resident._id === record?.userId
-        )
-      : user) ?? user;
+  const canManage = user?.activeSociety?.role === "owner" || user?.activeSociety?.role === "admin";
+  const adminUsersQuery = useAdminUsers(canManage);
+  const billedResident = canManage
+    ? (adminUsersQuery.data?.members ?? []).find((r) => r._id === record?.userId)
+    : null;
+  const billedTo = {
+    name: billedResident?.name ?? user?.name ?? "Resident",
+    email: billedResident?.email ?? user?.email ?? "",
+    address: billedResident?.address ?? user?.address ?? "",
+  };
 
-  const share = async () => {
+  const handleDownloadPdf = async () => {
     if (!record) {
       return;
     }
@@ -63,24 +68,9 @@ export default function InvoiceScreen() {
     setSharing(true);
 
     try {
-      const available = await Sharing.isAvailableAsync();
-
-      if (!available) {
-        Alert.alert("Sharing unavailable", "This device cannot share files.");
-        return;
-      }
-
-      const { uri } = await Print.printToFileAsync({
-        html: buildReceiptHtml({ invoice, record, user: billedTo }),
-      });
-
-      await Sharing.shareAsync(uri, {
-        mimeType: "application/pdf",
-        UTI: "com.adobe.pdf",
-        dialogTitle: "Share invoice",
-      });
-    } catch (error) {
-      Alert.alert("Could not share invoice", errorMessage(error));
+      await downloadInvoicePdf(record._id, authToken);
+    } catch {
+      // Error already shown in downloadInvoicePdf
     } finally {
       setSharing(false);
     }
@@ -92,15 +82,13 @@ export default function InvoiceScreen() {
         showBack
         compact
         eyebrow="Receipt"
-        title={invoice?.invoiceNumber ?? "Invoice"}
+        title={invoice?.invoiceNumber ?? bill?.billNumber ?? "Invoice"}
         subtitle={record ? formatMonth(record.dueDate) : undefined}
         right={
           <IconButton
             icon={Share2}
-            accessibilityLabel="Share invoice"
-            onPress={() => {
-              void share();
-            }}
+            accessibilityLabel="Download PDF"
+            onPress={handleDownloadPdf}
             disabled={!record || sharing}
             filled
           />
@@ -108,11 +96,7 @@ export default function InvoiceScreen() {
       />
 
       {query.isLoading ? (
-        <View style={{ gap: spacing.md }}>
-          <Skeleton height={170} radius={14} />
-          <Skeleton height={140} radius={14} />
-          <Skeleton height={180} radius={14} />
-        </View>
+        <DetailSkeleton />
       ) : query.isError ? (
         <Card>
           <ErrorState
@@ -134,20 +118,22 @@ export default function InvoiceScreen() {
         </Card>
       ) : (
         <>
-          <InvoiceHero invoice={invoice} record={record} />
+          <InvoiceHero invoice={invoice} record={record} bill={bill ?? null} />
 
           <SectionHeader title="Invoice details" />
           <Card style={{ gap: spacing.sm }}>
-            <DetailRow label="Invoice number" value={invoice?.invoiceNumber ?? "—"} />
+            <DetailRow label="Invoice number" value={invoice?.invoiceNumber ?? bill?.billNumber ?? "—"} />
             <DetailRow label="Billing period" value={formatMonth(record.dueDate)} />
-            <DetailRow label="Issue date" value={formatDate(invoice?.issueDate)} />
-            <DetailRow label="Due date" value={formatDate(invoice?.dueDate ?? record.dueDate)} />
+            <DetailRow label="Issue date" value={formatDate(invoice?.issueDate ?? bill?.issueDate)} />
+            <DetailRow label="Due date" value={formatDate(invoice?.dueDate ?? bill?.dueDate ?? record.dueDate)} />
             <DetailRow
               label="Status"
               value={
                 invoice
                   ? titleCase(invoice.status)
-                  : maintenanceStatusMeta(record.status).label
+                  : bill
+                    ? billStatusLabel(bill.status)
+                    : maintenanceStatusMeta(record.status).label
               }
             />
           </Card>
@@ -198,6 +184,33 @@ export default function InvoiceScreen() {
             )}
           </Card>
 
+          {bill && (
+            <>
+              <SectionHeader title="Amount breakdown" />
+              <Card style={{ gap: spacing.xs }}>
+                <BreakdownRow
+                  label="Principal"
+                  value={formatCurrency((bill.principalPaise - bill.paidPrincipalPaise) / 100)}
+                />
+                <BreakdownRow
+                  label="Interest"
+                  value={formatCurrency(Math.max(0, bill.interestPaise - bill.paidInterestPaise - bill.waivedInterestPaise) / 100)}
+                  tone={bill.interestPaise > bill.paidInterestPaise + bill.waivedInterestPaise ? "warning" : "success"}
+                />
+                <BreakdownRow
+                  label="Penalty"
+                  value={formatCurrency(Math.max(0, bill.penaltyPaise - bill.paidPenaltyPaise - bill.waivedPenaltyPaise) / 100)}
+                  tone={bill.penaltyPaise > bill.paidPenaltyPaise + bill.waivedPenaltyPaise ? "destructive" : "success"}
+                />
+                <BreakdownRow
+                  label="Total due"
+                  value={formatCurrency(bill.outstandingPaise / 100)}
+                  strong
+                />
+              </Card>
+            </>
+          )}
+
           <Card style={{ marginTop: spacing.lg, gap: 2 }}>
             <AppText variant="bodySmall" weight="600">
               {SOCIETY.name}
@@ -215,12 +228,10 @@ export default function InvoiceScreen() {
           </Card>
 
           <Button
-            label={sharing ? "Preparing…" : "Share as PDF"}
+            label={sharing ? "Downloading…" : "Download PDF"}
             icon={FileDown}
             variant="outline"
-            onPress={() => {
-              void share();
-            }}
+            onPress={handleDownloadPdf}
             loading={sharing}
             style={{ marginTop: spacing.lg }}
           />
@@ -230,17 +241,39 @@ export default function InvoiceScreen() {
   );
 }
 
+function billStatusLabel(status: Bill["status"]): string {
+  switch (status) {
+    case "paid": return "Paid";
+    case "overdue": return "Overdue";
+    case "partially_paid": return "Partially Paid";
+    case "issued": return "Issued";
+    case "draft": return "Draft";
+    case "cancelled": return "Cancelled";
+    default: return "Pending";
+  }
+}
+
 function InvoiceHero({
   invoice,
   record,
+  bill,
 }: {
   invoice: Invoice | null;
   record: MaintenanceRecord;
+  bill: Bill | null;
 }) {
   const { colors, radius, spacing } = useAppTheme();
   const status = invoice
     ? { label: titleCase(invoice.status), tone: invoiceStatusTone(invoice.status) }
-    : maintenanceStatusMeta(record.status);
+    : bill
+      ? { label: billStatusLabel(bill.status), tone: invoiceStatusTone(bill.status as any) }
+      : maintenanceStatusMeta(record.status);
+
+  const totalDue = bill
+    ? bill.outstandingPaise / 100
+    : record.status === "paid"
+      ? record.monthlyAmount
+      : record.pendingAmount;
 
   return (
     <Card style={{ gap: spacing.md }}>
@@ -265,9 +298,7 @@ function InvoiceHero({
               color: colors.foreground,
             }}
           >
-            {formatCurrency(
-              record.status === "paid" ? record.monthlyAmount : record.pendingAmount
-            )}
+            {formatCurrency(totalDue)}
           </AppText>
         </View>
         <Badge label={status.label} tone={status.tone} size="md" />
@@ -352,82 +383,47 @@ function DetailRow({
   );
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function buildReceiptHtml({
-  invoice,
-  record,
-  user,
+function BreakdownRow({
+  label,
+  value,
+  strong = false,
+  tone = "neutral",
 }: {
-  invoice: Invoice | null;
-  record: MaintenanceRecord;
-  user: ReturnType<typeof useAuthStore.getState>["user"];
-}): string {
-  const paid = record.status === "paid";
+  label: string;
+  value: string;
+  strong?: boolean;
+  tone?: "neutral" | "warning" | "success" | "destructive";
+}) {
+  const { colors } = useAppTheme();
 
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <style>
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #17211b; margin: 0; padding: 40px; }
-    .brand { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1f6b52; padding-bottom: 20px; }
-    .brand h1 { margin: 0; font-size: 22px; color: #1f6b52; }
-    .brand p { margin: 4px 0 0; color: #5c6b62; font-size: 12px; }
-    .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: ${paid ? "#e3f2ea" : "#fdf0d9"}; color: ${paid ? "#1f6b52" : "#8a5b12"}; }
-    .amount { margin: 28px 0 8px; font-size: 34px; font-weight: 700; letter-spacing: -1px; }
-    .caption { color: #5c6b62; font-size: 12px; margin: 0; }
-    table { width: 100%; border-collapse: collapse; margin-top: 28px; }
-    td { padding: 9px 0; border-bottom: 1px solid #e2e6de; font-size: 13px; vertical-align: top; }
-    td:first-child { color: #5c6b62; width: 44%; }
-    td:last-child { text-align: right; font-weight: 600; }
-    .footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid #e2e6de; color: #7b877e; font-size: 11px; line-height: 1.6; }
-  </style>
-</head>
-<body>
-  <div class="brand">
-    <div>
-      <h1>${escapeHtml(SOCIETY.name)}</h1>
-      <p>${escapeHtml(SOCIETY.legalName)}</p>
-    </div>
-    <span class="badge">${paid ? "Paid" : escapeHtml(record.status)}</span>
-  </div>
+  const toneColors = {
+    neutral: colors.foreground,
+    warning: colors.warning,
+    success: colors.success,
+    destructive: colors.destructive,
+  };
 
-  <p class="caption">${paid ? "Amount paid" : "Amount due"}</p>
-  <div class="amount">${escapeHtml(
-    formatCurrency(paid ? record.monthlyAmount : record.pendingAmount)
-  )}</div>
-  <p class="caption">Billing period: ${escapeHtml(formatMonth(record.dueDate))}</p>
-
-  <table>
-    <tr><td>Invoice number</td><td>${escapeHtml(invoice?.invoiceNumber ?? "—")}</td></tr>
-    <tr><td>Billed to</td><td>${escapeHtml(user?.name ?? "Resident")}</td></tr>
-    <tr><td>Email</td><td>${escapeHtml(user?.email ?? "—")}</td></tr>
-    <tr><td>Address</td><td>${escapeHtml(user?.address || "—")}</td></tr>
-    <tr><td>Issue date</td><td>${escapeHtml(formatDate(invoice?.issueDate))}</td></tr>
-    <tr><td>Due date</td><td>${escapeHtml(formatDate(invoice?.dueDate ?? record.dueDate))}</td></tr>
-    ${
-      paid
-        ? `<tr><td>Paid on</td><td>${escapeHtml(formatDate(record.paidAt))}</td></tr>
-           <tr><td>Payment method</td><td>${escapeHtml(
-             paymentMethodLabel(record.paymentMethod)
-           )}</td></tr>`
-        : ""
-    }
-  </table>
-
-  <div class="footer">
-    This is a computer-generated invoice. Keep it for your records.<br />
-    ${escapeHtml(SOCIETY.supportNote)}
-  </div>
-</body>
-</html>`;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+        paddingVertical: 4,
+      }}
+    >
+      <AppText variant={strong ? "caption" : "caption"} color={colors.mutedForeground} weight={strong ? "600" : "400"}>
+        {label}
+      </AppText>
+      <AppText
+        variant={strong ? "body" : "bodySmall"}
+        weight={strong ? "700" : "500"}
+        style={{ flexShrink: 1, textAlign: "right", color: toneColors[tone] }}
+        numberOfLines={2}
+      >
+        {value}
+      </AppText>
+    </View>
+  );
 }

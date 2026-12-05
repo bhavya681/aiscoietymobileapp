@@ -13,6 +13,7 @@ type ScreenHeaderProps = {
   onBack?: () => void;
   right?: React.ReactNode;
   compact?: boolean;
+  padded?: boolean;
 };
 
 export function ScreenHeader({
@@ -23,6 +24,7 @@ export function ScreenHeader({
   onBack,
   right,
   compact = false,
+  padded = false,
 }: ScreenHeaderProps) {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
@@ -32,7 +34,7 @@ export function ScreenHeader({
       style={[
         styles.container,
         {
-          paddingHorizontal: spacing.xl,
+          paddingHorizontal: padded ? spacing.xl : 0,
           paddingTop: compact ? spacing.sm : spacing.md,
           paddingBottom: spacing.md,
           gap: spacing.md,

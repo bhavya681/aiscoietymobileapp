@@ -11,7 +11,7 @@ import { IconButton } from "@/components/common/misc";
 import { ScrollScreen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { SegmentedControl } from "@/components/common/segmented-control";
-import { Skeleton } from "@/components/common/skeleton";
+import { ListSkeleton } from "@/components/common/skeleton";
 import { PaymentRow } from "@/components/payments/payment-row";
 import { PaymentSummaryCard } from "@/components/payments/payment-summary-card";
 import { usePendingMaintenance } from "@/features/maintenance/queries";
@@ -108,11 +108,7 @@ export default function PaymentsScreen() {
       />
 
       {loading ? (
-        <View style={{ gap: spacing.md }}>
-          <Skeleton height={140} radius={14} />
-          <Skeleton height={44} radius={10} />
-          <Skeleton height={200} radius={14} />
-        </View>
+        <ListSkeleton filter rows={3} />
       ) : paymentQuery.isError && !paymentQuery.data ? (
         <Card>
           <ErrorState

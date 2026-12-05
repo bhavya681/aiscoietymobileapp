@@ -1,4 +1,4 @@
-import { ArrowUpRight, MessageSquareText } from "lucide-react-native";
+import { ChevronRight, MessageSquareText } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
@@ -27,14 +27,14 @@ export function AiEntryCard({
           borderColor: colors.border,
           borderRadius: radius.lg,
           padding: spacing.lg,
-          opacity: pressed ? 0.88 : 1,
+          opacity: pressed ? 0.9 : 1,
         },
       ]}
     >
       <View
         style={{
-          width: 40,
-          height: 40,
+          width: 42,
+          height: 42,
           borderRadius: radius.sm,
           backgroundColor: colors.primarySoft,
           alignItems: "center",
@@ -58,18 +58,7 @@ export function AiEntryCard({
         </AppText>
       </View>
 
-      <View
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: radius.pill,
-          backgroundColor: colors.muted,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <ArrowUpRight size={15} color={colors.mutedForeground} strokeWidth={2.2} />
-      </View>
+      <ChevronRight size={18} color={colors.mutedForeground} strokeWidth={2} />
     </Pressable>
   );
 }

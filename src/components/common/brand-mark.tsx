@@ -1,62 +1,46 @@
-import { StyleSheet, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { Image, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
+const LOGO = require("../../../assets/images/mainlogo-white.png");
+
 /**
- * The brand mark is a simple architectural arch — a deliberate, civic glyph for
- * a housing society rather than the generic "sparkle" used by AI products.
+ * Homora brand mark. Uses the official main logo artwork so branding stays
+ * consistent across every screen. A soft light backdrop keeps the logo
+ * readable in dark mode where the artwork itself is dark.
  */
 export function BrandMark({ size = 44 }: { size?: number }) {
-  const { colors, radius } = useAppTheme();
+  const radius = size * 0.28;
+  const padding = Math.max(2, Math.round(size * 0.08));
 
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: Math.min(radius.md, size * 0.28),
-        backgroundColor: colors.primary,
+        borderRadius: radius,
+        padding,
+        backgroundColor: "#F4F7F5",
         alignItems: "center",
         justifyContent: "center",
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.primary + "55",
+        borderColor: "rgba(0,0,0,0.06)",
       }}
     >
-      <Svg width={size * 0.58} height={size * 0.58} viewBox="0 0 48 48">
-        <Path
-          d="M12 22.5 24 12l12 10.5"
-          stroke={colors.primaryForeground}
-          strokeWidth={2.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <Path
-          d="M16 20.5V36h16V20.5"
-          stroke={colors.primaryForeground}
-          strokeWidth={2.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <Path
-          d="M21.5 36v-8h5v8"
-          stroke={colors.primaryForeground}
-          strokeWidth={2.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </Svg>
+      <Image
+        source={LOGO}
+        style={{ width: size - padding * 2, height: size - padding * 2, borderRadius: radius - padding }}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
     </View>
   );
 }
 
 export function BrandLockup({
   subtitle,
-  size = 38,
+  size = 40,
 }: {
   subtitle?: string;
   size?: number;
@@ -66,19 +50,22 @@ export function BrandLockup({
   return (
     <View style={styles.row}>
       <BrandMark size={size} />
-      <View style={{ gap: 1 }}>
-        <AppText
-          variant="label"
-          weight="700"
-          style={{ letterSpacing: -0.3, fontSize: 13 }}
-        >
-          SocietyAI
-        </AppText>
+      <View style={{ gap: 2 }}>
+        <View style={styles.wordmark}>
+          <AppText
+            variant="label"
+            weight="800"
+            style={{ fontSize: 18, letterSpacing: -0.5 }}
+          >
+            homora
+          </AppText>
+        </View>
         {subtitle ? (
           <AppText
             variant="micro"
             color={colors.mutedForeground}
-            style={{ letterSpacing: 0.4, textTransform: "uppercase" }}
+            style={{ letterSpacing: 0.5, textTransform: "uppercase" }}
+            numberOfLines={1}
           >
             {subtitle}
           </AppText>
@@ -93,5 +80,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+  },
+  wordmark: {
+    flexDirection: "row",
+    alignItems: "baseline",
   },
 });

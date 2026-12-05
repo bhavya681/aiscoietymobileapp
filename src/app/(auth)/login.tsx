@@ -7,9 +7,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
-import { BrandMark } from "@/components/common/brand-mark";
+import { BrandLockup } from "@/components/common/brand-mark";
 import { Button } from "@/components/common/button";
 import { ScrollScreen } from "@/components/common/screen";
+import { AuthSkeleton } from "@/components/common/skeleton";
+import { ThemeSwitch } from "@/components/common/theme-switch";
 import { TextField } from "@/components/common/text-field";
 import { API_BASE_URL } from "@/constants/config";
 import { SOCIETY } from "@/constants/society";
@@ -25,6 +27,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
   const signIn = useAuthStore((state) => state.signIn);
+  const hydrated = useAuthStore((state) => state.hydrated);
   const sessionExpired = useAuthStore((state) => state.sessionExpired);
   const dismissSessionExpired = useAuthStore(
     (state) => state.dismissSessionExpired
@@ -56,6 +59,17 @@ export default function LoginScreen() {
     }
   });
 
+  if (!hydrated) {
+    return (
+      <ScrollScreen
+        bottomInset={false}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: spacing.xxl }}
+      >
+        <AuthSkeleton />
+      </ScrollScreen>
+    );
+  }
+
   return (
     <ScrollScreen
       keyboard
@@ -65,15 +79,10 @@ export default function LoginScreen() {
       <View style={{ gap: spacing.xl }}>
         <View style={{ gap: spacing.lg }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <BrandMark size={46} />
-            <View>
-              <AppText variant="label" weight="700">
-                SocietyAI
-              </AppText>
-              <AppText variant="micro" color={colors.mutedForeground}>
-                {SOCIETY.name}
-              </AppText>
+            <View style={{ flex: 1 }}>
+              <BrandLockup subtitle={SOCIETY.name} size={46} />
             </View>
+            <ThemeSwitch compact />
           </View>
 
           <View style={{ gap: 6 }}>
@@ -164,7 +173,7 @@ export default function LoginScreen() {
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 5 }}>
             <AppText variant="bodySmall" color={colors.mutedForeground}>
-              New to SocietyAI?
+              New to homora?
             </AppText>
             <Pressable
               accessibilityRole="link"

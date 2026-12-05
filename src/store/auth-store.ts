@@ -11,12 +11,21 @@ import {
 } from "@/api/auth";
 import { setAuthToken, setUnauthorizedHandler } from "@/api/client";
 import { queryClient } from "@/api/query-client";
+import {
+  createSociety,
+  getSocieties,
+  joinSociety,
+  switchSociety,
+} from "@/api/societies";
 import { STORAGE_KEYS } from "@/constants/config";
 import { useAssistantStore } from "@/store/assistant-store";
 import type {
+  ActiveSociety,
   ChangePasswordInput,
+  MembershipRole,
   Profile,
   SignupInput,
+  SocietySummary,
   UpdateProfileInput,
 } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
@@ -24,12 +33,14 @@ import { deleteStoredItem, getStoredItem, setStoredItem } from "@/utils/storage"
 
 export type AuthMode = "bearer" | "cookie";
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+export type AdminMode = "society" | "platform";
 
 type PersistedSession = {
-  version: 1;
+  version: 2;
   token: string | null;
   mode: AuthMode;
   user: Profile | null;
+  adminMode: AdminMode;
   savedAt: string;
 };
 
@@ -40,6 +51,7 @@ type AuthState = {
   user: Profile | null;
   token: string | null;
   mode: AuthMode;
+  adminMode: AdminMode;
   offline: boolean;
   sessionExpired: boolean;
   error: string | null;
@@ -52,9 +64,16 @@ type AuthState = {
   updateProfile: (input: UpdateProfileInput) => Promise<Profile>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;
   deleteAccount: () => Promise<void>;
+  switchActiveSociety: (societyId: string) => Promise<void>;
+  createAndActivateSociety: (input: {
+    name: string;
+    address?: string;
+  }) => Promise<{ inviteCode?: string }>;
+  joinAndActivateSociety: (inviteCode: string) => Promise<void>;
   handleUnauthorized: () => void;
   clearError: () => void;
   dismissSessionExpired: () => void;
+  setAdminMode: (mode: AdminMode) => void;
 };
 
 let hydrating = false;
@@ -62,13 +81,15 @@ let hydrating = false;
 function persistSession(
   token: string | null,
   mode: AuthMode,
-  user: Profile | null
+  user: Profile | null,
+  adminMode: AdminMode
 ) {
   const session: PersistedSession = {
-    version: 1,
+    version: 2,
     token,
     mode,
     user,
+    adminMode,
     savedAt: new Date().toISOString(),
   };
 
@@ -79,11 +100,6 @@ async function clearPersistedSession() {
   await deleteStoredItem(STORAGE_KEYS.session);
 }
 
-/**
- * Drops every trace of the previous account from memory. Without this, cached
- * maintenance, resident or chat data could be shown briefly to the next user
- * who signs in on the same device.
- */
 function clearAccountCaches() {
   queryClient.clear();
   useAssistantStore.getState().reset();
@@ -98,6 +114,57 @@ function isInvalidSessionError(error: unknown): boolean {
   return status === 401 || status === 403 || status === 404;
 }
 
+function fallbackProfileFromLogin(
+  loginUser: NonNullable<Awaited<ReturnType<typeof loginRequest>>["user"]>
+): Profile {
+  return {
+    _id: loginUser.id,
+    name: loginUser.name,
+    email: loginUser.email,
+    phone: loginUser.phone ?? "",
+    address: loginUser.address ?? "",
+    role: loginUser.role,
+    activeSocietyId: loginUser.activeSocietyId ?? null,
+    activeSociety: loginUser.activeSociety ?? null,
+    societies: loginUser.societies ?? [],
+  };
+}
+
+function withSocieties(
+  profile: Profile,
+  societies?: SocietySummary[],
+  activeSocietyId?: string | null,
+  activeSociety?: ActiveSociety | null
+): Profile {
+  const list = societies ?? profile.societies ?? [];
+  const activeId = activeSocietyId ?? profile.activeSocietyId ?? null;
+  const active =
+    activeSociety ??
+    profile.activeSociety ??
+    (activeId ? list.find((s) => s._id === activeId) ?? null : null);
+
+  return {
+    ...profile,
+    societies: list,
+    activeSocietyId: activeId,
+    activeSociety: active,
+  };
+}
+
+export function getActiveMembershipRole(user: Profile | null): MembershipRole | null {
+  const role = user?.activeSociety?.role;
+  return role ?? null;
+}
+
+export function canManageActiveSociety(user: Profile | null): boolean {
+  const role = getActiveMembershipRole(user);
+  return role === "owner" || role === "admin";
+}
+
+export function isPlatformAdmin(user: Profile | null): boolean {
+  return user?.platformAdmin === true;
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   status: "loading",
   hydrated: false,
@@ -105,6 +172,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   token: null,
   mode: "bearer",
+  adminMode: "society",
   offline: false,
   sessionExpired: false,
   error: null,
@@ -142,7 +210,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (
         !session ||
-        session.version !== 1 ||
+        ![1, 2].includes(session.version) ||
         (!session.token && session.mode !== "cookie")
       ) {
         await clearPersistedSession();
@@ -162,6 +230,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         token: session.token,
         mode: session.mode,
         user: session.user,
+        adminMode: session.adminMode ?? "society",
       });
 
       try {
@@ -176,7 +245,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           sessionExpired: false,
         });
 
-        void persistSession(session.token, session.mode, profile);
+        void persistSession(session.token, session.mode, profile, session.adminMode ?? "society");
       } catch (error) {
         if (isInvalidSessionError(error)) {
           await clearPersistedSession();
@@ -193,9 +262,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         if (session.user) {
-          // The device is offline (or the server is unreachable). Keep the
-          // cached identity so the app opens instantly; TanStack Query will
-          // surface the connection error on data screens and refresh later.
           set({
             status: "authenticated",
             hydrated: true,
@@ -242,22 +308,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (result.user) {
-        profile = {
-          _id: result.user.id,
-          name: result.user.name,
-          email: result.user.email,
-          phone: "",
-          address: "",
-          role: result.user.role,
-        };
+        profile = fallbackProfileFromLogin(result.user);
       } else {
         throw error;
       }
     }
 
-    const mode: AuthMode = result.token ? "bearer" : "cookie";
+    if (result.user?.societies || result.user?.activeSociety !== undefined) {
+      profile = withSocieties(
+        profile,
+        result.user?.societies,
+        result.user?.activeSocietyId,
+        result.user?.activeSociety
+      );
+    }
 
+    const mode: AuthMode = result.token ? "bearer" : "cookie";
     clearAccountCaches();
+
+    const initialAdminMode: AdminMode = isPlatformAdmin(profile) ? "platform" : "society";
 
     set({
       status: "authenticated",
@@ -265,18 +334,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       user: profile,
       token: result.token,
       mode,
+      adminMode: initialAdminMode,
       offline: false,
       sessionExpired: false,
       error: null,
     });
 
-    await persistSession(result.token, mode, profile);
+    await persistSession(result.token, mode, profile, initialAdminMode);
   },
 
   signUp: async (input) => {
     set({ error: null });
     await signupRequest(input);
-    await get().signIn(input.email, input.password);
   },
 
   signOut: async () => {
@@ -293,21 +362,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       error: null,
     });
 
-    // Best-effort cookie invalidation for the server session. Local state is
-    // already cleared, so a network failure must not keep the user signed in.
     void logoutRequest().catch(() => undefined);
   },
 
   refreshProfile: async () => {
     try {
-      const profile = await getProfile();
-      const { token, mode } = get();
+      const [profile, societiesRes] = await Promise.all([
+        getProfile(),
+        getSocieties().catch(() => null),
+      ]);
+      const merged = societiesRes
+        ? withSocieties(profile, societiesRes.societies, societiesRes.activeSocietyId)
+        : profile;
+      const { token, mode, adminMode } = get();
 
-      set({ user: profile, offline: false });
+      set({ user: merged, offline: false });
+      void persistSession(token, mode, merged, adminMode);
 
-      void persistSession(token, mode, profile);
-
-      return profile;
+      return merged;
     } catch (error) {
       if (isInvalidSessionError(error)) {
         get().handleUnauthorized();
@@ -323,15 +395,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   saveProfile: async (profile) => {
-    const { token, mode } = get();
+    const { token, mode, adminMode } = get();
     set({ user: profile });
-    await persistSession(token, mode, profile);
+    await persistSession(token, mode, profile, adminMode);
   },
 
   updateProfile: async (input) => {
     const profile = await updateProfile(input);
-    await get().saveProfile(profile);
-    return profile;
+    const current = get().user;
+    const merged = withSocieties(
+      profile,
+      current?.societies,
+      profile.activeSocietyId ?? current?.activeSocietyId,
+      profile.activeSociety ?? current?.activeSociety
+    );
+    await get().saveProfile(merged);
+    return merged;
   },
 
   changePassword: async (input) => {
@@ -351,6 +430,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       offline: false,
       sessionExpired: false,
     });
+  },
+
+  switchActiveSociety: async (societyId) => {
+    await switchSociety(societyId);
+    clearAccountCaches();
+    await get().refreshProfile();
+  },
+
+  createAndActivateSociety: async (input) => {
+    const society = await createSociety(input);
+    clearAccountCaches();
+    await get().refreshProfile();
+    return { inviteCode: society.inviteCode };
+  },
+
+  joinAndActivateSociety: async (inviteCode) => {
+    await joinSociety(inviteCode);
+    clearAccountCaches();
+    await get().refreshProfile();
   },
 
   handleUnauthorized: () => {
@@ -375,6 +473,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   clearError: () => set({ error: null }),
 
   dismissSessionExpired: () => set({ sessionExpired: false }),
+
+  setAdminMode: (mode: AdminMode) => {
+    const { token, user, mode: authMode } = get();
+    set({ adminMode: mode });
+    if (user) {
+      void persistSession(token, authMode, user, mode);
+    }
+  },
 }));
 
 setUnauthorizedHandler(() => {
@@ -384,3 +490,4 @@ setUnauthorizedHandler(() => {
 export function authErrorMessage(error: unknown): string {
   return errorMessage(error);
 }
+

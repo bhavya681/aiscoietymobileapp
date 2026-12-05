@@ -20,7 +20,7 @@ export function AccountSummary({
   totalPaid,
   paidCount,
 }: AccountSummaryProps) {
-  const { colors, spacing } = useAppTheme();
+  const { colors } = useAppTheme();
 
   const billHint =
     overdueCount > 0

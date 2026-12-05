@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -21,38 +22,41 @@ export function BalanceCard({
   onPress,
   overdue = false,
 }: BalanceCardProps) {
-  const { radius, spacing } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
   const settled = totalPending <= 0;
+  const ink = colors.primaryForeground;
 
   return (
-    <View
+    <LinearGradient
+      colors={[colors.gradient[0], colors.gradient[1]]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={[
         styles.card,
         {
           borderRadius: radius.xl,
           padding: spacing.xl,
-          backgroundColor: settled ? "#123a2c" : "#0f4331",
-          borderColor: "#ffffff1f",
+          borderColor: ink + "1F",
         },
       ]}
     >
       <View style={styles.header}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
           {settled ? (
-            <CheckCircle2 size={14} color="#a9e3c8" strokeWidth={2.2} />
+            <CheckCircle2 size={14} color={ink} strokeWidth={2.2} />
           ) : (
             <View
               style={{
                 width: 6,
                 height: 6,
                 borderRadius: 3,
-                backgroundColor: "#7fd6b0",
+                backgroundColor: ink,
               }}
             />
           )}
           <AppText
             variant="monoLabel"
-            style={{ color: "#b6ddca", textTransform: "uppercase" }}
+            style={{ color: ink, textTransform: "uppercase", opacity: 0.88 }}
           >
             {settled ? "Account settled" : "Amount outstanding"}
           </AppText>
@@ -62,21 +66,13 @@ export function BalanceCard({
           style={[
             styles.dueChip,
             {
-              backgroundColor: overdue ? "#f07a7224" : "#ffffff14",
-              borderColor: overdue ? "#f07a7244" : "#ffffff1f",
+              backgroundColor: ink + "16",
+              borderColor: ink + "2E",
             },
           ]}
         >
-          <Clock3
-            size={11}
-            color={overdue ? "#ffd3cf" : "#cfe9dc"}
-            strokeWidth={2.2}
-          />
-          <AppText
-            variant="micro"
-            weight="600"
-            style={{ color: overdue ? "#ffd3cf" : "#cfe9dc" }}
-          >
+          <Clock3 size={11} color={ink} strokeWidth={2.2} />
+          <AppText variant="micro" weight="600" style={{ color: ink }}>
             {settled ? "No action needed" : dueLabel(nextDueDate)}
           </AppText>
         </View>
@@ -84,7 +80,7 @@ export function BalanceCard({
 
       <AppText
         style={{
-          color: "#f6fbf8",
+          color: ink,
           fontSize: 38,
           lineHeight: 44,
           letterSpacing: -1.4,
@@ -96,7 +92,10 @@ export function BalanceCard({
         {formatCurrency(totalPending)}
       </AppText>
 
-      <AppText variant="bodySmall" style={{ color: "#b6ddca", marginTop: 2 }}>
+      <AppText
+        variant="bodySmall"
+        style={{ color: ink, marginTop: 2, opacity: 0.78 }}
+      >
         {settled
           ? "You are up to date with your society maintenance."
           : `Next due ${formatDate(nextDueDate)} · Monthly ${
@@ -104,7 +103,7 @@ export function BalanceCard({
             }`}
       </AppText>
 
-      <View style={styles.rule} />
+      <View style={[styles.rule, { backgroundColor: ink, opacity: 0.2 }]} />
 
       <View style={styles.footer}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -112,9 +111,10 @@ export function BalanceCard({
             variant="micro"
             weight="600"
             style={{
-              color: "#8fc7ad",
+              color: ink,
               textTransform: "uppercase",
               letterSpacing: 0.8,
+              opacity: 0.7,
             }}
           >
             Monthly maintenance
@@ -122,7 +122,7 @@ export function BalanceCard({
           <AppText
             variant="bodySmall"
             weight="600"
-            style={{ color: "#f6fbf8", ...numeric }}
+            style={{ color: ink, ...numeric }}
           >
             {monthlyAmount ? formatCurrency(monthlyAmount) : "Not raised yet"}
           </AppText>
@@ -137,28 +137,28 @@ export function BalanceCard({
           style={({ pressed }) => [
             styles.cta,
             {
-              backgroundColor: "#f4faf6",
+              backgroundColor: ink,
               borderRadius: radius.sm,
-              opacity: pressed ? 0.88 : 1,
+              opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          <AppText variant="label" weight="700" style={{ color: "#10402f" }}>
+          <AppText variant="label" weight="700" style={{ color: colors.primary }}>
             {settled ? "View history" : "Pay now"}
           </AppText>
-          <ArrowRight size={14} color="#10402f" strokeWidth={2.4} />
+          <ArrowRight size={14} color={colors.primary} strokeWidth={2.4} />
         </Pressable>
       </View>
 
       {overdue ? (
         <AppText
           variant="caption"
-          style={{ color: "#ffcbc6", marginTop: spacing.md }}
+          style={{ color: ink, marginTop: spacing.md, opacity: 0.82 }}
         >
           A late fee of ₹200 may apply after the 10th.
         </AppText>
       ) : null}
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -184,7 +184,6 @@ const styles = StyleSheet.create({
   },
   rule: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: "#ffffff1f",
     marginTop: 18,
   },
   footer: {

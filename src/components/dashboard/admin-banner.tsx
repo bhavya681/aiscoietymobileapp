@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, Shield } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -6,7 +5,7 @@ import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 export function AdminBanner({ onPress }: { onPress: () => void }) {
-  const { radius, spacing } = useAppTheme();
+  const { colors, radius, spacing } = useAppTheme();
 
   return (
     <Pressable
@@ -15,34 +14,39 @@ export function AdminBanner({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
-      <LinearGradient
-        colors={["#2a2315", "#3b2f1a", "#46371d"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.container, { borderRadius: radius.md, padding: spacing.md }]}
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.warningSoft,
+            borderColor: colors.border,
+            borderRadius: radius.md,
+            padding: spacing.md,
+          },
+        ]}
       >
         <View
           style={{
             width: 34,
             height: 34,
             borderRadius: radius.sm,
-            backgroundColor: "#fbbf241f",
+            backgroundColor: colors.card,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Shield size={17} color="#fbbf24" strokeWidth={2} />
+          <Shield size={17} color={colors.warning} strokeWidth={2} />
         </View>
         <View style={{ flex: 1, gap: 1 }}>
-          <AppText variant="label" weight="700" style={{ color: "#ffe7b3" }}>
+          <AppText variant="label" weight="700">
             Administrator access
           </AppText>
-          <AppText variant="micro" style={{ color: "#d7b877" }}>
+          <AppText variant="micro" color={colors.mutedForeground}>
             Residents, maintenance records and society operations.
           </AppText>
         </View>
-        <ChevronRight size={16} color="#d7b877" />
-      </LinearGradient>
+        <ChevronRight size={16} color={colors.mutedForeground} />
+      </View>
     </Pressable>
   );
 }
@@ -53,6 +57,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "#fbbf2433",
   },
 });

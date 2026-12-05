@@ -7,11 +7,13 @@ import {
 } from "@/constants/config";
 import type {
   ApiEnvelope,
+  AuthUser,
   ChangePasswordInput,
   LoginResponse,
   Profile,
   ProfileResponse,
   SignupInput,
+  SignupResponse,
   UpdateProfileInput,
 } from "@/types/api";
 
@@ -20,12 +22,6 @@ export type LoginInput = {
   password: string;
 };
 
-/**
- * Extracts a JWT from either a patched mobile login response (`token` in the
- * JSON body) or the `Set-Cookie` header when the runtime exposes it. The app
- * works with the current deployment whenever the cookie is readable and works
- * everywhere once the documented backend patch is deployed.
- */
 function extractToken(response: AxiosResponse): string | null {
   const body = response.data as { token?: unknown } | undefined;
 
@@ -55,7 +51,7 @@ function extractToken(response: AxiosResponse): string | null {
 
 export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
   const response = await api.post<
-    ApiEnvelope<{ user?: LoginResponse["user"] }>
+    ApiEnvelope<{ user?: AuthUser; token?: string }>
   >("/users/login", input, {
     headers: { [MOBILE_CLIENT_HEADER]: MOBILE_CLIENT_VALUE },
   });
@@ -69,13 +65,17 @@ export async function loginRequest(input: LoginInput): Promise<LoginResponse> {
 
 export async function signupRequest(
   input: SignupInput
-): Promise<{ message?: string }> {
-  const response = await api.post<ApiEnvelope<{ user: Profile }>>(
+): Promise<SignupResponse> {
+  const response = await api.post<ApiEnvelope<SignupResponse>>(
     "/users/signup",
     input
   );
 
-  return { message: response.data.message };
+  return {
+    user: response.data.user,
+    society: response.data.society ?? null,
+    message: response.data.message,
+  };
 }
 
 export async function logoutRequest(): Promise<void> {
