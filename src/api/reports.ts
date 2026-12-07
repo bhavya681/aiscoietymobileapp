@@ -29,27 +29,3 @@ export async function getAgingReport(): Promise<AgingReport> {
 
   return response.data;
 }
-
-export async function exportCollectionReportCsv(): Promise<Blob> {
-  const response = await api.get("/admin/reports/collection/export", {
-    responseType: "blob",
-  });
-
-  return response.data as Blob;
-}
-
-export async function exportMemberOutstandingCsv(): Promise<Blob> {
-  const response = await api.get("/admin/reports/member-outstanding/export", {
-    responseType: "blob",
-  });
-
-  return response.data as Blob;
-}
-
-export async function exportAgingReportCsv(): Promise<Blob> {
-  const response = await api.get("/admin/reports/aging/export", {
-    responseType: "blob",
-  });
-
-  return response.data as Blob;
-}

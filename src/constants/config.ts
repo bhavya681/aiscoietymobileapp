@@ -21,7 +21,7 @@ export const API_BASE_URL = normalizeBaseUrl(process.env.EXPO_PUBLIC_API_URL);
 
 export const REQUEST_TIMEOUT_MS = 25_000;
 
-export const APP_NAME = "homora";
+export const APP_NAME = "SocietyAI";
 
 /**
  * Identifies native requests to the backend. The web app never sends this

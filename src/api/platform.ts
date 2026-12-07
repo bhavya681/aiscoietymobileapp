@@ -1,53 +1,60 @@
 import { api } from "@/api/client";
 import type {
   ApiEnvelope,
-  PlatformSociety,
-  PlatformSocietyDetail,
-  PlatformFinancials,
-  PlatformPayment,
-  PlatformPaymentsResponse,
-  PlatformUsersResponse,
+  PlatformAlertsResponse,
   PlatformAnalytics,
+  PlatformAuditResponse,
+  PlatformDashboard,
   PlatformHealth,
+  PlatformInterestResponse,
+  PlatformPaymentsResponse,
+  PlatformReversalsResponse,
+  PlatformSocietiesResponse,
+  PlatformSocietyDetail,
+  PlatformUser,
+  PlatformUsersResponse,
+  PlatformWaiversResponse,
 } from "@/types/api";
 
-export async function getPlatformDashboard() {
-  const response = await api.get("/platform/dashboard");
+export async function getPlatformDashboard(): Promise<PlatformDashboard> {
+  const response = await api.get<ApiEnvelope<PlatformDashboard>>(
+    "/platform/dashboard"
+  );
   return response.data;
 }
 
 export async function getPlatformSocieties(params?: {
   search?: string;
-  status?: string;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get<ApiEnvelope<{
-    societies: PlatformSociety[];
-    total: number;
-    page: number;
-    limit: number;
-  }>>("/platform/societies", { params });
+}): Promise<PlatformSocietiesResponse> {
+  const response = await api.get<ApiEnvelope<PlatformSocietiesResponse>>(
+    "/platform/societies",
+    { params }
+  );
   return response.data;
 }
 
-export async function getPlatformSocietyDetail(id: string): Promise<PlatformSocietyDetail> {
-  const response = await api.get<ApiEnvelope<{ society: PlatformSocietyDetail }>>(
+export async function getPlatformSocietyDetail(
+  id: string
+): Promise<PlatformSocietyDetail> {
+  const response = await api.get<ApiEnvelope<PlatformSocietyDetail>>(
     `/platform/societies/${id}`
   );
-  return response.data.society;
-}
-
-export async function getPlatformSocietyFinancials(id: string): Promise<PlatformFinancials> {
-  const response = await api.get<ApiEnvelope<{ financials: PlatformFinancials }>>(
-    `/platform/societies/${id}/financials`
-  );
-  return response.data.financials;
+  return response.data;
 }
 
 export async function getPlatformPayments(params?: {
-  societyId?: string;
+  society?: string;
+  user?: string;
   status?: string;
+  paymentMethod?: string;
+  reference?: string;
+  transactionId?: string;
+  fromDate?: string;
+  toDate?: string;
+  minAmount?: number;
+  maxAmount?: number;
   page?: number;
   limit?: number;
 }): Promise<PlatformPaymentsResponse> {
@@ -60,51 +67,73 @@ export async function getPlatformPayments(params?: {
 
 export async function verifyPlatformPayment(
   paymentId: string,
-  action: "approve" | "reject",
+  verificationStatus: "verified" | "rejected",
   reason?: string
-): Promise<PlatformPayment> {
-  const response = await api.post<ApiEnvelope<{ payment: PlatformPayment }>>(
-    `/platform/payments/${paymentId}/verify`,
-    { action, reason }
-  );
-  return response.data.payment;
+): Promise<{ verificationStatus: string; verifiedBy?: string; verifiedAt?: string }> {
+  const response = await api.patch<ApiEnvelope<{
+    verificationStatus: string;
+    verifiedBy?: string;
+    verifiedAt?: string;
+  }>>(`/platform/payments/${paymentId}/verify`, { verificationStatus, reason });
+  return response.data;
 }
 
 export async function getPlatformInterest(params?: {
-  societyId?: string;
+  society?: string;
   status?: string;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get("/platform/interest", { params });
+}): Promise<PlatformInterestResponse> {
+  const response = await api.get<ApiEnvelope<PlatformInterestResponse>>(
+    "/platform/interest",
+    { params }
+  );
   return response.data;
 }
 
 export async function getPlatformWaivers(params?: {
-  societyId?: string;
+  society?: string;
+  actor?: string;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get("/platform/waivers", { params });
+}): Promise<PlatformWaiversResponse> {
+  const response = await api.get<ApiEnvelope<PlatformWaiversResponse>>(
+    "/platform/waivers",
+    { params }
+  );
   return response.data;
 }
 
 export async function getPlatformReversals(params?: {
-  societyId?: string;
+  society?: string;
+  payment?: string;
+  actor?: string;
+  allocation?: string;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get("/platform/reversals", { params });
+}): Promise<PlatformReversalsResponse> {
+  const response = await api.get<ApiEnvelope<PlatformReversalsResponse>>(
+    "/platform/reversals",
+    { params }
+  );
   return response.data;
 }
 
 export async function getPlatformAudit(params?: {
-  societyId?: string;
+  society?: string;
   action?: string;
+  entityType?: string;
+  actor?: string;
+  entityId?: string;
+  fromDate?: string;
+  toDate?: string;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get("/platform/audit", { params });
+}): Promise<PlatformAuditResponse> {
+  const response = await api.get<ApiEnvelope<PlatformAuditResponse>>(
+    "/platform/audit",
+    { params }
+  );
   return response.data;
 }
 
@@ -112,6 +141,8 @@ export async function getPlatformUsers(params?: {
   search?: string;
   role?: string;
   platformAdmin?: boolean;
+  fromDate?: string;
+  toDate?: string;
   page?: number;
   limit?: number;
 }): Promise<PlatformUsersResponse> {
@@ -122,47 +153,54 @@ export async function getPlatformUsers(params?: {
   return response.data;
 }
 
-export async function getPlatformUserDetail(id: string) {
-  const response = await api.get(`/platform/users/${id}`);
-  return response.data;
+export async function getPlatformUserDetail(id: string): Promise<PlatformUser> {
+  const response = await api.get<ApiEnvelope<{ user: PlatformUser }>>(
+    `/platform/users/${id}`
+  );
+  return response.data.user;
 }
 
 export async function setPlatformAdmin(
   id: string,
-  value: boolean,
-  reason?: string
-) {
-  const response = await api.put(`/platform/users/${id}/platform-admin`, {
-    value,
-    reason,
-  });
+  platformAdmin: boolean,
+  reason: string
+): Promise<{ platformAdmin: boolean }> {
+  const response = await api.patch<ApiEnvelope<{ platformAdmin: boolean }>>(
+    `/platform/users/${id}/platform-admin`,
+    { platformAdmin, reason }
+  );
   return response.data;
 }
 
 export async function getPlatformAnalytics(params?: {
-  societyId?: string;
+  society?: string;
+  fromDate?: string;
+  toDate?: string;
 }): Promise<PlatformAnalytics> {
-  const response = await api.get<ApiEnvelope<{ analytics: PlatformAnalytics }>>(
+  const response = await api.get<ApiEnvelope<PlatformAnalytics>>(
     "/platform/analytics",
     { params }
   );
-  return response.data.analytics;
+  return response.data;
 }
 
 export async function getPlatformAlerts(params?: {
-  societyId?: string;
   severity?: string;
+  category?: string;
   acknowledged?: boolean;
   page?: number;
   limit?: number;
-}) {
-  const response = await api.get("/platform/alerts", { params });
+}): Promise<PlatformAlertsResponse> {
+  const response = await api.get<ApiEnvelope<PlatformAlertsResponse>>(
+    "/platform/alerts",
+    { params }
+  );
   return response.data;
 }
 
 export async function getPlatformHealth(): Promise<PlatformHealth> {
-  const response = await api.get<ApiEnvelope<{ health: PlatformHealth }>>(
+  const response = await api.get<ApiEnvelope<PlatformHealth>>(
     "/platform/health"
   );
-  return response.data.health;
+  return response.data;
 }

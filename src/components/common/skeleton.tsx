@@ -127,7 +127,9 @@ export function BootSkeleton() {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <Skeleton width={44} height={44} radius={radius.lg} />
-        <SkeletonLines lines={2} widths={["42%", "28%"]} height={11} />
+        <View style={{ flex: 1 }}>
+          <SkeletonLines lines={2} widths={["42%", "28%"]} height={11} />
+        </View>
       </View>
       <View style={{ gap: spacing.sm }}>
         <Skeleton width="64%" height={28} />
@@ -207,7 +209,9 @@ export function ListSkeleton({
             }}
           >
             <Skeleton width={36} height={36} radius={radius.sm} />
-            <SkeletonLines lines={2} widths={["52%", "72%"]} height={10} />
+            <View style={{ flex: 1 }}>
+              <SkeletonLines lines={2} widths={["52%", "72%"]} height={10} />
+            </View>
           </View>
         ))}
       </View>
@@ -257,7 +261,9 @@ export function ProfileSkeleton() {
         }}
       >
         <Skeleton width={54} height={54} radius={radius.pill} />
-        <SkeletonLines lines={3} widths={["54%", "72%", "40%"]} height={10} />
+        <View style={{ flex: 1 }}>
+          <SkeletonLines lines={3} widths={["54%", "72%", "40%"]} height={10} />
+        </View>
       </View>
       {[0, 1, 2].map((section) => (
         <View key={section} style={{ gap: spacing.sm }}>

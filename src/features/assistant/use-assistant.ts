@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { sendChatMessage } from "@/api/ai";
 import { MAX_CHAT_HISTORY } from "@/constants/config";
 import { useAssistantStore } from "@/store/assistant-store";
+import { useAuthStore } from "@/store/auth-store";
 import type { ChatConfirmation, ChatHistoryMessage } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 
@@ -19,6 +20,7 @@ function buildHistory(
 
 export function useAssistant() {
   const queryClient = useQueryClient();
+  const adminMode = useAuthStore((state) => state.adminMode);
   const messages = useAssistantStore((state) => state.messages);
   const pending = useAssistantStore((state) => state.pending);
   const error = useAssistantStore((state) => state.error);
@@ -49,6 +51,7 @@ export function useAssistant() {
           message: outgoing,
           history,
           confirmActionId,
+          adminMode,
         });
 
         if (useAssistantStore.getState().epoch !== epoch) {
@@ -88,7 +91,7 @@ export function useAssistant() {
         }
       }
     },
-    [queryClient]
+    [queryClient, adminMode]
   );
 
   const confirm = useCallback(

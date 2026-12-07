@@ -13,14 +13,14 @@
 | **Receipt PDF** | ❌ Not implemented | ✅ `/api/maintenance/receipt/[id]/pdf` | Implement: Download/share backend receipt PDF |
 | **Admin Dashboard** | ✅ Ledger view, member management, raise individual bills | ✅ `/api/admin/maintenance` (GET/POST), `/api/admin/users` | Add: Bulk billing, interest config, penalty config, payment verification, reports |
 | **Bulk Billing** | ❌ Not implemented | ✅ `/api/billing/generate` (POST/GET) | Implement: Full bulk billing UI with preview, selection, confirmation |
-| **Interest Management** | ❌ Not implemented | ✅ `/api/billing/interest/config` (GET/POST), `/api/billing/interest/preview`, `/api/billing/interest/calculate`, `/api/billing/interest/history`, `/api/billing/interest/waive`, `/api/billing/interest/reverse` | Implement: Full interest management screens |
-| **Penalty Management** | ❌ Not implemented | ✅ `/api/billing/penalty/config` (GET/POST), `/api/billing/penalty/apply`, `/api/billing/penalty/waive`, `/api/billing/penalty/adjust` | Implement: Full penalty management screens |
-| **Payment Verification** | ❌ Not implemented | ✅ `/api/platform/payments/[id]/verify` (Platform), need society admin endpoint | Implement: Admin payment verification UI |
-| **Financial Reports** | ❌ Not implemented | ✅ `/api/admin/reports/collection`, `/api/admin/reports/member-outstanding`, `/api/admin/reports/aging` | Implement: Reports screen with CSV export |
-| **Financial Period Locking** | ❌ Not implemented | ✅ `/api/platform/financial-periods` (GET/POST), `/api/platform/financial-periods/override/request`, `/api/platform/financial-periods/override/review` | Implement: Period list, locked status, override request (society admin), override review (platform admin) |
-| **Notifications** | ❌ Not implemented (no backend integration) | ✅ `/api/notifications` (GET), `/api/notifications/[id]` (PATCH) | Implement: Full notification center |
-| **Platform Main Admin** | 🟡 Partial (API layer + basic dashboard) | ✅ `/api/platform/*` (dashboard, societies, payments, interest, waivers, reversals, audit, users, analytics, alerts, health) | Implement: Full platform admin screen set |
-| **Official Branding** | 🟡 Uses `mainlogo-white.png` but app name is "homora" | ✅ `mainlogo.png` in web public/ | Update: App name to "SocietyAI", use official logo, consistent colors |
+| **Interest Management** | ✅ Implemented (config, preview, calculate, history, waiver, reversal) | ✅ `/api/billing/interest/config` (GET/POST), `/api/billing/interest/preview`, `/api/billing/interest/calculate`, `/api/billing/interest/history`, `/api/billing/interest/waiver`, `/api/billing/interest/reversal` | Done |
+| **Penalty Management** | ✅ Implemented (config, apply, waive, adjust) | ✅ `/api/billing/penalty/config` (GET/POST), `/api/billing/penalty/apply`, `/api/billing/penalty/waive`, `/api/billing/penalty/adjust` | Done |
+| **Payment Verification** | ✅ Platform admin only (society tab removed) | ✅ `/api/platform/payments/[id]/verify` — no society-admin endpoint exists | Platform-only by design |
+| **Financial Reports** | ✅ Implemented (collection, member-outstanding, aging) | ✅ `/api/admin/reports/collection`, `/api/admin/reports/member-outstanding`, `/api/admin/reports/aging` | Done; no CSV export (backend has none) |
+| **Financial Period Locking** | ✅ Implemented (periods, lock, override request/review) | ✅ `/api/platform/financial-periods` (GET/POST), `/api/platform/financial-periods/override/request`, `/api/platform/financial-periods/override/review` | Done |
+| **Notifications** | ✅ Implemented (list, per-id read, mark-all via per-id PATCH) | ✅ `/api/notifications` (GET), `/api/notifications/[id]` (PATCH) | Done |
+| **Platform Main Admin** | ✅ Implemented (dashboard, societies, payments, insights, users, audit, health) | ✅ `/api/platform/*` | Done — `platform-admin-screen.tsx` |
+| **Official Branding** | ✅ App name "SocietyAI", official logo, shared theme | ✅ `mainlogo.png` in web public/ | Done |
 
 ## Phase 2: Web API Endpoint Discovery Summary
 
@@ -47,8 +47,8 @@
 - `POST /api/billing/interest/preview` — Preview interest calculation
 - `POST /api/billing/interest/calculate` — Apply interest to bill
 - `GET /api/billing/interest/history` — Interest calculation/waiver history
-- `POST /api/billing/interest/waive` — Waive interest
-- `POST /api/billing/interest/reverse` — Reverse interest
+- `POST /api/billing/interest/waiver` — Waive interest
+- `POST /api/billing/interest/reversal` — Reverse interest
 - `GET /api/billing/penalty/config` — List penalty configurations
 - `POST /api/billing/penalty/config` — Create penalty configuration
 - `POST /api/billing/penalty/apply` — Apply penalty to bill
@@ -154,7 +154,7 @@ Actually, `expo-sharing` and `expo-print` are already installed. For saving PDFs
   - Interest Management screen (config, preview, calculate, history, waive)
   - Penalty Management screen (config, apply, waive, adjust)
   - Payment Verification screen
-  - Financial Reports screen (with CSV export)
+  - Financial Reports screen (collection, member-outstanding, aging)
   - Financial Periods screen (locked periods, override requests)
 - **Platform Main Admin**:
   - Full dashboard with society list
@@ -221,3 +221,28 @@ export type PlatformPayment = { ... };
 12. **Platform Main Admin Screens** — Complete screen set
 13. **Branding** — Update app name, logo, colors
 14. **Testing** — Run lint, typecheck, manual verification
+## Newly Added Web Features (2026-12)
+- Admin financial summary: GET /api/admin/financial-summary
+- Admin charts: GET /api/admin/charts
+- PageHeader component for admin layout
+- Notification management endpoints
+
+
+## Completion Status (final)
+
+All items in the implementation priority list above are complete, except the
+items explicitly noted below. See `SOCIETYAI_MOBILE_IMPLEMENTATION_REPORT.md`
+for the full parity matrix.
+
+- **Status:** Resident, society-admin, and platform-admin flows implemented.
+- **Validation:** `npx tsc --noEmit` and `npx expo lint` pass (0 errors/warnings).
+- **Corrected contracts:** interest waiver/reversal paths, notification
+  read-all, platform payment verification, report shapes, interest/penalty
+  config `id` field, bulk-billing generate request/response.
+- **Intentionally not implemented:**
+  - Society-admin payment verification (no backend endpoint; platform-only).
+  - Report CSV export (no backend CSV endpoints).
+  - Receipt PDF surfaced in UI (helper exists but unused).
+- **Admin financial summary/charts:** web-only additions (`/api/admin/financial-summary`,
+  `/api/admin/charts`); mobile ledger derives its tiles from `/admin/maintenance`,
+  so these endpoints are not currently called.

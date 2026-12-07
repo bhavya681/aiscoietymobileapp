@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "homora",
+    "name": "SocietyAI",
     "slug": "societyai",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,9 +17,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/mainlogo-square.png",
-        "backgroundImage": "./assets/images/mainlogo-square.png",
-        "monochromeImage": "./assets/images/mainlogo-square.png"
+        "foregroundImage": "./assets/images/mainlogo-square.png"
       },
       "predictiveBackGestureEnabled": false
     },

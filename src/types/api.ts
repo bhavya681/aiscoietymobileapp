@@ -268,9 +268,13 @@ export type BillStatus = "draft" | "issued" | "partially_paid" | "paid" | "overd
 
 export type Bill = {
   _id: string;
+  id?: string;
   billNumber: string;
   societyId: string;
   userId: string;
+  membershipId?: string;
+  flat?: string;
+  financialYear?: string;
   billingPeriod: string;
   principalPaise: number;
   interestPaise: number;
@@ -280,7 +284,11 @@ export type Bill = {
   paidPenaltyPaise: number;
   waivedInterestPaise: number;
   waivedPenaltyPaise: number;
+  interestDuePaise?: number;
+  penaltyDuePaise?: number;
+  outstandingPrincipalPaise?: number;
   outstandingPaise: number;
+  totalPayablePaise?: number;
   dueDate: string;
   issueDate: string;
   status: BillStatus;
@@ -289,24 +297,45 @@ export type Bill = {
   updatedAt: string;
 };
 
+export type EligibleBillingMember = {
+  userId: string;
+  membershipId: string;
+  name: string;
+  email: string;
+  flat: string;
+  role: MembershipRole;
+};
+
+export type SkippedBillingMember = {
+  userId?: string;
+  membershipId?: string;
+  name?: string;
+  reason: string;
+};
+
 export type GenerateBillsInput = {
   billingPeriod: string;
   amount: number;
   dueDate: string;
+  reason: string;
   userIds?: string[];
   preview?: boolean;
 };
 
 export type GenerateBillsResponse = {
-  preview?: Bill[];
-  created: number;
-  failed: { userId: string; reason: string }[];
+  ok: boolean;
+  preview: boolean;
+  billingPeriod: string;
+  eligible: EligibleBillingMember[];
+  created: Bill[];
+  skipped: SkippedBillingMember[];
+  totalAmountPaise: number;
   replayed?: boolean;
   idempotencyKey?: string;
 };
 
 export type InterestConfig = {
-  _id: string;
+  id: string;
   societyId: string;
   version: number;
   annualRateBasisPoints: number;
@@ -316,18 +345,38 @@ export type InterestConfig = {
   dayCountConvention: "actual/365" | "actual/360" | "30/360";
   roundingPolicy: "round" | "floor" | "ceil";
   description?: string;
-  createdBy: string;
-  createdAt: string;
+  createdBy?: string;
+  createdAt?: string;
+};
+
+export type InterestPreviewCalculation = {
+  formulaVersion: string;
+  configured: boolean;
+  principalPaise: number;
+  periodStart: string | null;
+  periodEnd: string;
+  firstAccrualDate: string | null;
+  openingPrincipalPaise: number;
+  totalPrincipalReductionPaise: number;
+  closingPrincipalPaise: number;
+  chargedDays: number;
+  interestPaise: number;
+  configVersions: number[];
+  dayCountConvention: string;
+  roundingPolicy: string;
+  annualRateBasisPoints: number | string;
+  segments: unknown[];
 };
 
 export type InterestPreview = {
-  billId: string;
-  asOfDate: string;
-  principalPaise: number;
-  interestRateAnnual: number;
-  days: number;
-  interestPaise: number;
-  configVersion: number;
+  eligible: boolean;
+  reason: string;
+  bill: Bill;
+  calculation: InterestPreviewCalculation;
+  alreadyPostedPaise: number;
+  incrementalPaise: number;
+  interestDuePaise: number;
+  totalDuePaise: number;
 };
 
 export type InterestCalculation = {
@@ -373,7 +422,7 @@ export type InterestReversalInput = {
 };
 
 export type PenaltyConfig = {
-  _id: string;
+  id: string;
   societyId: string;
   version: number;
   effectiveFrom: string;
@@ -383,8 +432,8 @@ export type PenaltyConfig = {
   percentBasisPoints: number;
   gracePeriodDays: number;
   description?: string;
-  createdBy: string;
-  createdAt: string;
+  createdBy?: string;
+  createdAt?: string;
 };
 
 export type PenaltyCharge = {
@@ -534,49 +583,126 @@ export type OverrideReviewInput = {
   expiresInHours?: number;
 };
 
+export type PlatformDashboard = {
+  overview: {
+    totalSocieties: number;
+    totalUsers: number;
+    activeMembers: number;
+    totalBills: number;
+    totalBilled: string;
+    totalCollected: string;
+    totalOutstanding: string;
+    totalPayments: number;
+    totalPaymentsAmount: string;
+    interestCalculations: number;
+    interestWaivers: number;
+    interestDue: string;
+    interestTotal: string;
+    interestPaid: string;
+    interestWaived: string;
+    auditLogs: number;
+    legacyMaintenance: { total: number; open: number };
+  };
+  usersByRole: Record<string, number>;
+  societiesByStatus: { maintenance: number; count: number }[];
+};
+
 export type PlatformSociety = {
   _id: string;
   name: string;
   slug: string;
-  inviteCode: string;
-  address?: string;
+  address: string;
   monthlyMaintenance: number;
-  ownerId: string;
   createdAt: string;
-  memberCount?: number;
-  status?: string;
+  owner: { _id: string; name: string; email: string } | null;
+  memberCount: number;
+  billCount: number;
+  outstandingPaise: number;
+  outstanding: string;
+  paymentCount: number;
+  paymentAmount: string;
 };
 
-export type PlatformSocietyDetail = PlatformSociety & {
-  owner: { _id: string; name: string; email: string };
-  members: { _id: string; name: string; email: string; role: MembershipRole; flat?: string }[];
+export type PlatformSocietiesResponse = {
+  societies: PlatformSociety[];
+  total: number;
+  page: number;
+  limit: number;
 };
 
-export type PlatformFinancials = {
-  totalBilledPaise: number;
-  totalCollectedPaise: number;
-  totalOutstandingPaise: number;
-  interestCollectedPaise: number;
-  interestOutstandingPaise: number;
-  penaltyCollectedPaise: number;
-  penaltyOutstandingPaise: number;
-  collectionRate: number;
+export type PlatformSocietyMember = {
+  _id: string;
+  role: MembershipRole;
+  flat: string;
+  joinedAt: string;
+  user: { _id: string; name: string; email: string; phone?: string };
+};
+
+export type PlatformSocietyInterestConfig = {
+  _id: string;
+  version: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  annualRateBasisPoints: number;
+  gracePeriodDays: number;
+  dayCountConvention: string;
+  roundingPolicy: string;
+  description: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type PlatformSocietyDetail = {
+  society: {
+    _id: string;
+    name: string;
+    slug: string;
+    address: string;
+    monthlyMaintenance: number;
+    createdAt: string;
+  };
+  members: PlatformSocietyMember[];
+  summary: {
+    memberCount: number;
+    bills: {
+      total: number;
+      billed: string;
+      collected: string;
+      outstanding: string;
+      interestTotal: string;
+      interestPaid: string;
+      interestWaived: string;
+      interestDue: string;
+    };
+    payments: { total: number; amount: string };
+    interestCalculations: { count: number; totalInterest: string };
+    waivers: { count: number; totalWaived: string };
+    interestConfigs: PlatformSocietyInterestConfig[];
+    auditLogsCount: number;
+    maintenance: { total: number; open: number };
+  };
 };
 
 export type PlatformPayment = {
   _id: string;
-  societyId: string;
-  userId: string;
-  billId?: string;
+  society: { _id: string; name: string; slug: string } | null;
+  user: { _id: string; name: string; email: string } | null;
+  flat: string;
+  amount: string;
   amountPaise: number;
   paymentMethod: string;
-  transactionId?: string;
-  status: "pending" | "verified" | "rejected" | "reversed";
-  paymentDate: string;
-  verifiedAt?: string;
-  verifiedBy?: string;
-  rejectionReason?: string;
+  verificationStatus: string;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  transactionId: string | null;
+  billNumber: string;
+  status: string;
+  reversed: boolean;
+  reversedAt: string | null;
+  reversalReason: string;
+  reversalReference: string;
   createdAt: string;
+  paymentDate: string;
 };
 
 export type PlatformPaymentsResponse = {
@@ -586,68 +712,236 @@ export type PlatformPaymentsResponse = {
   limit: number;
 };
 
-export type PlatformInterest = InterestCalculation & { societyName: string; memberName: string };
+export type PlatformInterestCalculation = {
+  _id: string;
+  society: { name: string; slug: string };
+  bill: { _id: string; billNumber: string };
+  user: { name: string; email: string };
+  calculationReference: string;
+  periodStart: string;
+  periodEnd: string;
+  asOfDate: string;
+  interestGenerated: string;
+  formulaVersion: string;
+  status: string;
+  actor: { name: string; email: string };
+  reason: string;
+  requestId: string;
+  calculationTimestamp: string;
+  createdAt: string;
+};
 
-export type PlatformWaiver = InterestCalculation & { societyName: string; memberName: string };
+export type PlatformInterestResponse = {
+  summary: {
+    totalInterestGenerated: string;
+    totalInterestPaid: string;
+    totalInterestWaived: string;
+    totalInterestOutstanding: string;
+    activeCalculations: number;
+  };
+  societies: {
+    _id: string;
+    name: string;
+    slug: string;
+    interestCalculations: number;
+    totalInterestGenerated: string;
+    interestConfigCount: number;
+    latestConfigVersion: number;
+  }[];
+  calculations: {
+    list: PlatformInterestCalculation[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+};
 
-export type PlatformReversal = InterestCalculation & { societyName: string; memberName: string };
+export type PlatformWaiver = {
+  _id: string;
+  society: { name: string; slug: string };
+  bill: { _id: string; billNumber: string };
+  user: { name: string; email: string };
+  calculation: { _id: string; reference: string } | null;
+  amount: string;
+  amountPaise: number;
+  reason: string;
+  waiverReference: string;
+  actor: { name: string; email: string };
+  requestId: string;
+  createdAt: string;
+};
+
+export type PlatformWaiversResponse = {
+  summary: { totalWaivers: number; totalWaivedAmount: string };
+  waivers: {
+    list: PlatformWaiver[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+};
+
+export type PlatformReversal = {
+  _id: string;
+  society: { name: string; slug: string };
+  allocation: { _id: string; principal: string; interest: string; total: string };
+  payment: { _id: string; transactionId: string };
+  bill: { _id: string; billNumber: string };
+  user: { name: string; email: string };
+  reversedAt: string | null;
+  reversalReason: string;
+  reversalReference: string;
+  reversedBy: { name: string; email: string };
+  createdAt: string;
+};
+
+export type PlatformReversalsResponse = {
+  reversals: {
+    list: PlatformReversal[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+};
 
 export type PlatformAuditLog = {
   _id: string;
-  societyId: string;
-  actorId: string;
+  society: { name: string; slug: string };
+  actor: { name: string; email: string };
   action: string;
   entityType: string;
   entityId: string;
   before?: Record<string, unknown>;
   after?: Record<string, unknown>;
-  reason?: string;
-  requestId?: string;
+  reason: string;
+  requestId: string;
+  createdAt: string;
+};
+
+export type PlatformAuditResponse = {
+  logs: {
+    list: PlatformAuditLog[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+  filters: {
+    actions: string[];
+    entityTypes: string[];
+    topActors: { actor: { name: string; email: string }; count: number }[];
+  };
+};
+
+export type PlatformUserSociety = {
+  _id: string;
+  name: string;
+  slug: string;
+  role: MembershipRole;
+  flat: string;
+  status: string;
+};
+
+export type PlatformUser = {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  address: string;
+  role: AccountRole;
+  platformAdmin: boolean;
+  activeSocietyId: string | null;
+  activeSociety: { _id: string; name: string; slug: string; role: string } | null;
+  societies: PlatformUserSociety[];
+  ownedSocieties: { _id: string; name: string; slug: string }[];
+  adminSocieties: { _id: string; name: string; slug: string }[];
   createdAt: string;
 };
 
 export type PlatformUsersResponse = {
-  users: {
-    _id: string;
-    name: string;
-    email: string;
-    phone?: string;
-    address?: string;
-    role: AccountRole;
-    platformAdmin: boolean;
-    activeSocietyId?: string;
-    societies: SocietySummary[];
-    createdAt: string;
-  }[];
+  users: PlatformUser[];
   total: number;
   page: number;
   limit: number;
 };
 
 export type PlatformAnalytics = {
-  totalSocieties: number;
-  totalMembers: number;
-  totalBilledPaise: number;
-  totalCollectedPaise: number;
-  totalOutstandingPaise: number;
-  averageCollectionRate: number;
-  societiesByStatus: Record<string, number>;
-  monthlyTrends: { month: string; billed: number; collected: number }[];
+  societyGrowth: { month: string; count: number }[];
+  userGrowth: { month: string; count: number }[];
+  collectionEfficiency: {
+    totalBilled: string;
+    totalCollected: string;
+    totalOutstanding: string;
+    collectionRate: string;
+  };
+  paymentSuccessRate: {
+    total: number;
+    successful: number;
+    failed: number;
+    pending: number;
+    reversed: number;
+    successRate: string;
+  };
+  overdueRatio: {
+    overdueCount: number;
+    totalCount: number;
+    overdueAmount: string;
+    totalOutstanding: string;
+    overduePercentage: string;
+  };
+  interestTrends: { month: string; calculations: number; totalInterest: string }[];
+  waiverTrends: { month: string; count: number; totalWaived: string }[];
+  reversalTrends: { month: string; count: number; totalReversed: string }[];
+  activeSocietiesTrend: {
+    _id: string;
+    name: string;
+    slug: string;
+    memberCount: number;
+    billCount: number;
+    collected: number;
+    outstanding: number;
+  }[];
+  societyComparison: {
+    _id: string;
+    name: string;
+    slug: string;
+    memberCount: number;
+    billCount: number;
+    collected: string;
+    outstanding: string;
+  }[];
 };
 
 export type PlatformAlert = {
-  _id: string;
-  type: string;
-  societyId: string;
-  societyName: string;
-  message: string;
-  severity: "info" | "warning" | "critical";
-  acknowledged: boolean;
+  id: string;
+  severity: "critical" | "warning" | "info";
+  category: string;
+  title: string;
+  description: string;
+  societyId?: string;
+  societyName?: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
   createdAt: string;
+  acknowledged: boolean;
+};
+
+export type PlatformAlertsResponse = {
+  alerts: {
+    list: PlatformAlert[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+  summary: { critical: number; warning: number; info: number };
 };
 
 export type PlatformHealth = {
-  status: "healthy" | "degraded" | "down";
-  checks: Record<string, { status: string; message?: string }>;
+  status: "healthy" | "degraded";
+  checks: {
+    database: { status: string; latency: string; healthy: boolean };
+    memory: { used: number; total: number; external: number };
+    uptime: { seconds: number; human: string };
+    node: { version: string; platform: string; arch: string };
+  };
   timestamp: string;
 };

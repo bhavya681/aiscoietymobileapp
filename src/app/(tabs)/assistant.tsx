@@ -3,6 +3,11 @@ import {
   CheckCircle2,
   Trash2,
   TrendingUp,
+  Users,
+  Wallet,
+  Building2,
+  BarChart2,
+  ShieldAlert,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -25,15 +30,21 @@ import { ChatComposer } from "@/components/assistant/chat-composer";
 import { MessageBubble } from "@/components/assistant/message-bubble";
 import { SuggestionChips } from "@/components/assistant/suggestion-chips";
 import { TypingIndicator } from "@/components/assistant/typing-indicator";
-import { QUICK_PROMPTS } from "@/constants/society";
+import {
+  QUICK_PROMPTS,
+  QUICK_PROMPTS_SOCIETY_ADMIN,
+  QUICK_PROMPTS_PLATFORM_ADMIN,
+} from "@/constants/society";
 import { useAssistant } from "@/features/assistant/use-assistant";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useAuthStore } from "@/store/auth-store";
 import { formatCurrency } from "@/utils/format";
 
 export default function AssistantScreen() {
   const hydrated = useHydrated();
   const { colors, radius, spacing } = useAppTheme();
+  const adminMode = useAuthStore((state) => state.adminMode);
   const {
     messages,
     pending,
@@ -48,6 +59,42 @@ export default function AssistantScreen() {
   const [input, setInput] = useState("");
 
   const hasConversation = messages.length > 0;
+
+  const quickPrompts = adminMode === "platform"
+    ? QUICK_PROMPTS_PLATFORM_ADMIN
+    : adminMode === "society"
+    ? QUICK_PROMPTS_SOCIETY_ADMIN
+    : QUICK_PROMPTS;
+
+  const capabilities = adminMode === "platform"
+    ? [
+        { icon: Building2, text: "Platform-wide society overview" },
+        { icon: BarChart2, text: "Cross-society analytics and trends" },
+        { icon: ShieldAlert, text: "Platform admin tools and settings" },
+      ]
+    : adminMode === "society"
+    ? [
+        { icon: Users, text: "Society member management" },
+        { icon: Wallet, text: "Bulk billing and collection reports" },
+        { icon: BookOpen, text: "Financial period and policy config" },
+      ]
+    : [
+        { icon: TrendingUp, text: "Live balance and upcoming due dates" },
+        { icon: CheckCircle2, text: "Payment history with invoice details" },
+        { icon: BookOpen, text: "Society policies, timings and late fees" },
+      ];
+
+  const emptyTitle = adminMode === "platform"
+    ? "Platform administration"
+    : adminMode === "society"
+    ? "Society management"
+    : "Ask about your account";
+
+  const emptyDescription = adminMode === "platform"
+    ? "Manage societies, view analytics, and oversee platform operations."
+    : adminMode === "society"
+    ? "Manage members, generate bills, configure policies, and view reports."
+    : "Get clear answers about pending dues, invoices, receipts and society policies. Every answer is grounded in your records.";
 
   useEffect(() => {
     if (!hasConversation && !pending) {
@@ -192,7 +239,7 @@ export default function AssistantScreen() {
                       color={colors.mutedForeground}
                       style={{ letterSpacing: 0.7, textTransform: "uppercase" }}
                     >
-                      Society help
+                      {adminMode === "platform" ? "Platform" : adminMode === "society" ? "Society" : "Society"} help
                     </AppText>
                     <AppText
                       style={{
@@ -203,7 +250,7 @@ export default function AssistantScreen() {
                         color: colors.foreground,
                       }}
                     >
-                      Ask about your account
+                      {emptyTitle}
                     </AppText>
                   </View>
                 </View>
@@ -213,8 +260,7 @@ export default function AssistantScreen() {
                   color={colors.mutedForeground}
                   style={{ lineHeight: 20 }}
                 >
-                  Get clear answers about pending dues, invoices, receipts and
-                  society policies. Every answer is grounded in your records.
+                  {emptyDescription}
                 </AppText>
 
                 <View
@@ -225,18 +271,9 @@ export default function AssistantScreen() {
                 />
 
                 <View style={{ gap: 10 }}>
-                  <Capability
-                    icon={TrendingUp}
-                    text="Live balance and upcoming due dates"
-                  />
-                  <Capability
-                    icon={CheckCircle2}
-                    text="Payment history with invoice details"
-                  />
-                  <Capability
-                    icon={BookOpen}
-                    text="Society policies, timings and late fees"
-                  />
+                  {capabilities.map((cap, index) => (
+                    <Capability key={index} icon={cap.icon} text={cap.text} />
+                  ))}
                 </View>
               </View>
 
@@ -245,7 +282,7 @@ export default function AssistantScreen() {
                   Try asking
                 </AppText>
                 <SuggestionChips
-                  suggestions={QUICK_PROMPTS}
+                  suggestions={quickPrompts}
                   onSelect={(suggestion) => {
                     void handleSend(suggestion);
                   }}
@@ -296,7 +333,7 @@ function Capability({
   icon: Icon,
   text,
 }: {
-  icon: typeof TrendingUp;
+  icon: any;
   text: string;
 }) {
   const { colors, radius } = useAppTheme();

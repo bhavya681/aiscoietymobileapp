@@ -2,14 +2,13 @@ import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import {
   Building2,
-  Copy,
+  FileText,
   Grid,
-  IndianRupee,
+  Home,
   LayoutDashboard,
-  Plus,
   Search,
   ShieldAlert,
-  UserPlus,
+  User,
   Users,
   Wallet,
 } from "lucide-react-native";
@@ -30,8 +29,7 @@ import { BulkBillingScreen } from "@/components/admin/bulk-billing-screen";
 import { FinancialPeriodScreen } from "@/components/admin/financial-period-screen";
 import { FinancialReportsScreen } from "@/components/admin/financial-reports-screen";
 import { InterestPenaltyConfigScreen } from "@/components/admin/interest-penalty-config-screen";
-import { PaymentVerificationScreen } from "@/components/admin/payment-verification-screen";
-import { RaiseMaintenanceSheet } from "@/components/admin/raise-maintenance-sheet";
+import { PlatformAdminScreen } from "@/components/admin/platform-admin-screen";
 import { ResidentRow } from "@/components/admin/resident-row";
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
@@ -44,10 +42,8 @@ import { ScreenHeader } from "@/components/common/screen-header";
 import { SectionHeader } from "@/components/common/section-header";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { Sheet } from "@/components/common/sheet";
-import { Skeleton } from "@/components/common/skeleton";
 import { TextField } from "@/components/common/text-field";
 import { Button } from "@/components/common/button";
-import { MetricTile } from "@/components/dashboard/metric-tile";
 import {
   addSocietyMember,
   lookupMember,
@@ -69,9 +65,10 @@ import {
   maintenanceStatusMeta,
 } from "@/utils/format";
 
-type SocietyTabKey = "ledger" | "residents" | "bulk" | "interestPenalty" | "paymentVerification" | "reports" | "financialPeriods";
+type SocietyTabKey = "ledger" | "residents" | "bulk" | "interestPenalty" | "reports" | "financialPeriods";
 type PlatformTabKey = "dashboard" | "societies" | "payments" | "analytics" | "settings";
 type TabKey = SocietyTabKey | PlatformTabKey;
+type AdminMode = "resident" | "society" | "platform";
 type StatusFilter = "all" | "open" | "paid";
 type Row =
   | { kind: "maintenance"; record: AdminMaintenanceRecord }
@@ -82,7 +79,6 @@ const SOCIETY_TABS: { key: SocietyTabKey; label: string }[] = [
   { key: "residents", label: "Members" },
   { key: "bulk", label: "Bulk Billing" },
   { key: "interestPenalty", label: "Interest & Penalty" },
-  { key: "paymentVerification", label: "Payments" },
   { key: "reports", label: "Reports" },
   { key: "financialPeriods", label: "Periods" },
 ];
@@ -136,10 +132,25 @@ export default function AdminScreen() {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const currentTabs = adminMode === "society" ? SOCIETY_TABS : PLATFORM_TABS;
-  const defaultTab = adminMode === "society" ? "ledger" : "dashboard";
+  const societyTabs = platformAdmin
+    ? SOCIETY_TABS
+    : SOCIETY_TABS.filter((item) => item.key !== "financialPeriods");
+  
+  let currentTabs: { key: TabKey; label: string; icon?: any }[];
+  let defaultTab: TabKey;
+  
+  if (adminMode === "resident") {
+    currentTabs = [];
+    defaultTab = "ledger";
+  } else if (adminMode === "society") {
+    currentTabs = societyTabs;
+    defaultTab = "ledger";
+  } else {
+    currentTabs = PLATFORM_TABS;
+    defaultTab = "dashboard";
+  }
 
-  if (!currentTabs.some((t) => t.key === tab)) {
+  if (currentTabs.length > 0 && !currentTabs.some((t) => t.key === tab)) {
     setTab(defaultTab);
   }
 
@@ -209,24 +220,24 @@ export default function AdminScreen() {
   const filteredUsers = useMemo(() => {
     if (!query) return users;
     return users.filter((user) =>
-      [user.name, user.email, user.address, user.phone, user.flat, user.role]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
+      [user.name, user.email, user.address, user.role].some((field) =>
+        (field ?? "").toLowerCase().includes(query)
+      )
     );
   }, [users, query]);
 
-  const data: Row[] = useMemo(() => {
+  const data = useMemo(() => {
+    const rows: Row[] = [];
     if (tab === "ledger") {
-      return filteredRecords.map((record) => ({ kind: "maintenance" as const, record }));
+      for (const record of filteredRecords) rows.push({ kind: "maintenance", record });
+    } else if (tab === "residents") {
+      for (const user of filteredUsers) rows.push({ kind: "user", user });
     }
-    return filteredUsers.map((user) => ({ kind: "user" as const, user }));
-  }, [tab, filteredRecords, filteredUsers]);
+    return rows;
+  }, [filteredRecords, filteredUsers, tab]);
 
-  const refreshing = usersQuery.isRefetching || maintenanceQuery.isRefetching;
-  const loading =
-    (usersQuery.isLoading && !usersQuery.data) ||
-    (maintenanceQuery.isLoading && !maintenanceQuery.data);
+  const loading = tab === "ledger" ? maintenanceQuery.isLoading : tab === "residents" ? usersQuery.isLoading : false;
+  const refreshing = tab === "ledger" ? maintenanceQuery.isFetching : tab === "residents" ? usersQuery.isFetching : false;
 
   const onRefresh = () => {
     void Promise.allSettled([usersQuery.refetch(), maintenanceQuery.refetch()]);
@@ -288,10 +299,70 @@ export default function AdminScreen() {
     );
   };
 
+  // Resident mode - show personal account view
+  if (adminMode === "resident") {
+    return (
+      <Screen>
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
+          <AdminModeSwitch
+            currentMode={adminMode}
+            onChange={setAdminMode}
+            isSocietyAdmin={canManage}
+            isPlatformAdmin={platformAdmin}
+          />
+        </View>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.lg }}>
+          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+            <Home size={36} color={colors.primary} />
+          </View>
+          <View style={{ gap: spacing.sm, alignItems: "center" }}>
+            <AppText variant="title" weight="700" align="center">
+              My Account
+            </AppText>
+            <AppText variant="body" color={colors.mutedForeground} align="center">
+              You&apos;re viewing your personal account. Switch to Society Admin or Platform Admin to manage.
+            </AppText>
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.md }}>
+            <Button label="View Bills" icon={Wallet} onPress={() => router.push("/(tabs)/maintenance")} />
+            <Button label="Payment History" icon={FileText} variant="outline" onPress={() => router.push("/(tabs)/payments")} />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  // Platform Admin mode
+  if (adminMode === "platform" && platformAdmin) {
+    return (
+      <Screen>
+        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
+          <AdminModeSwitch
+            currentMode={adminMode}
+            onChange={setAdminMode}
+            isSocietyAdmin={canManage}
+            isPlatformAdmin={platformAdmin}
+          />
+        </View>
+        <PlatformAdminScreen />
+      </Screen>
+    );
+  }
+
   if (!canManage) {
     return (
       <Screen>
         <ScreenHeader padded showBack title="Admin" subtitle="Society operations" />
+        {platformAdmin ? (
+          <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}>
+            <AdminModeSwitch
+              currentMode="society"
+              onChange={setAdminMode}
+              isSocietyAdmin={canManage}
+              isPlatformAdmin={platformAdmin}
+            />
+          </View>
+        ) : null}
         <Card style={{ margin: spacing.xl }}>
           <EmptyState
             icon={ShieldAlert}
@@ -355,14 +426,6 @@ export default function AdminScreen() {
     );
   }
 
-  if (tab === "paymentVerification") {
-    return (
-      <Screen>
-        <PaymentVerificationScreen onBack={() => router.back()} />
-      </Screen>
-    );
-  }
-
   if (tab === "reports") {
     return (
       <Screen>
@@ -379,34 +442,10 @@ export default function AdminScreen() {
     );
   }
 
-  if (adminMode === "platform") {
-    return (
-      <Screen>
-        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
-          <AdminModeSwitch
-            currentMode={adminMode}
-            onChange={setAdminMode}
-            isPlatformAdmin={platformAdmin}
-          />
-        </View>
-        <PlatformAdminContent
-          router={router}
-          tab={tab as PlatformTabKey}
-          setTab={setTab}
-          search={search}
-          setSearch={setSearch}
-          me={me}
-          colors={colors}
-          spacing={spacing}
-          radius={radius}
-        />
-      </Screen>
-    );
-  }
-
   return (
     <SocietyAdminContent
       router={router}
+      tabs={societyTabs}
       tab={tab as SocietyTabKey}
       setTab={setTab}
       status={status}
@@ -450,126 +489,15 @@ export default function AdminScreen() {
       activeRefetch={activeRefetch}
       renderItem={renderItem}
       compactCurrency={compactCurrency}
+      platformAdmin={platformAdmin}
+      setAdminMode={setAdminMode}
     />
-  );
-}
-
-function PlatformAdminContent({
-  router,
-  tab,
-  setTab,
-  search,
-  setSearch,
-  me,
-  colors,
-  spacing,
-  radius,
-}: {
-  router: ReturnType<typeof useRouter>;
-  tab: PlatformTabKey;
-  setTab: (t: PlatformTabKey) => void;
-  search: string;
-  setSearch: (s: string) => void;
-  me: any;
-  colors: any;
-  spacing: any;
-  radius: any;
-}) {
-  return (
-    <View style={{ gap: spacing.lg }}>
-      <ScreenHeader
-        showBack
-        compact
-        eyebrow="Platform Administration"
-        title={PLATFORM_TABS.find((t) => t.key === tab)?.label ?? "Dashboard"}
-        subtitle="Manage societies, payments, and platform settings."
-      />
-
-      <SegmentedControl
-        options={PLATFORM_TABS.map((t) => ({ key: t.key, label: t.label }))}
-        value={tab}
-        onChange={(next) => { setTab(next); setSearch(""); }}
-      />
-      <TextField icon={Search} value={search} onChangeText={setSearch} placeholder="Search..." autoCapitalize="none" autoCorrect={false} />
-
-      <View style={{ gap: spacing.md }}>
-        {tab === "dashboard" && (
-          <>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <MetricTile icon={Building2} label="Total Societies" value="—" hint="All registered" tone="primary" />
-              <MetricTile icon={Wallet} label="Total Revenue" value="—" hint="Platform revenue" tone="success" />
-            </View>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <MetricTile icon={Users} label="Active Users" value="—" hint="Across societies" tone="primary" />
-              <MetricTile icon={Grid} label="Payouts Pending" value="—" hint="Awaiting settlement" tone="warning" />
-            </View>
-            <Card style={{ gap: spacing.md }}>
-              <AppText variant="bodySmall" weight="600">Quick Actions</AppText>
-              <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>
-                <Button label="Create Society" variant="outline" icon={Building2} onPress={() => router.push("/admin/platform/societies/new" as any)} />
-                <Button label="View Payments" variant="outline" icon={Wallet} onPress={() => setTab("payments")} />
-                <Button label="Analytics" variant="outline" icon={Grid} onPress={() => setTab("analytics")} />
-                <Button label="Settings" variant="outline" icon={ShieldAlert} onPress={() => setTab("settings")} />
-              </View>
-            </Card>
-          </>
-        )}
-
-        {tab === "societies" && (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="bodySmall" weight="600">Societies Management</AppText>
-            <AppText variant="caption" color={colors.mutedForeground}>
-              List, search, and manage all societies on the platform. Create new societies, view details, and manage subscriptions.
-            </AppText>
-            <Button label="Create Society" icon={Building2} onPress={() => router.push("/admin/platform/societies/new" as any)} />
-            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              <AppText variant="micro" color={colors.mutedForeground}>Coming soon: Full societies list with search, filters, and management actions.</AppText>
-            </View>
-          </Card>
-        )}
-
-        {tab === "payments" && (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="bodySmall" weight="600">Platform Payments</AppText>
-            <AppText variant="caption" color={colors.mutedForeground}>
-              View all payments across societies, manage payouts, and handle disputes.
-            </AppText>
-            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              <AppText variant="micro" color={colors.mutedForeground}>Coming soon: Payment dashboard with filters, export, and payout management.</AppText>
-            </View>
-          </Card>
-        )}
-
-        {tab === "analytics" && (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="bodySmall" weight="600">Platform Analytics</AppText>
-            <AppText variant="caption" color={colors.mutedForeground}>
-              Revenue trends, society growth, user engagement, and collection metrics.
-            </AppText>
-            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              <AppText variant="micro" color={colors.mutedForeground}>Coming soon: Charts and reports for platform-wide analytics.</AppText>
-            </View>
-          </Card>
-        )}
-
-        {tab === "settings" && (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="bodySmall" weight="600">Platform Settings</AppText>
-            <AppText variant="caption" color={colors.mutedForeground}>
-              Configure platform defaults, fee structure, notification templates, and integrations.
-            </AppText>
-            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              <AppText variant="micro" color={colors.mutedForeground}>Coming soon: Platform configuration and feature flags.</AppText>
-            </View>
-          </Card>
-        )}
-      </View>
-    </View>
   );
 }
 
 function SocietyAdminContent({
   router,
+  tabs,
   tab,
   setTab,
   status,
@@ -613,8 +541,11 @@ function SocietyAdminContent({
   activeRefetch,
   renderItem,
   compactCurrency,
+  platformAdmin,
+  setAdminMode,
 }: {
   router: ReturnType<typeof useRouter>;
+  tabs: { key: SocietyTabKey; label: string }[];
   tab: SocietyTabKey;
   setTab: (t: SocietyTabKey) => void;
   status: StatusFilter;
@@ -644,171 +575,196 @@ function SocietyAdminContent({
   stats: any;
   filteredRecords: any[];
   filteredUsers: any[];
-  data: any[];
+  data: Row[];
   refreshing: boolean;
   loading: boolean;
   onRefresh: () => void;
   copyInvite: () => void;
-  toggleRole: (user: any) => void;
-  confirmDelete: (user: any) => void;
+  toggleRole: (user: AdminUser) => void;
+  confirmDelete: (user: AdminUser) => void;
   colors: any;
   spacing: any;
   radius: any;
   activeError: any;
   activeRefetch: any;
-  renderItem: any;
+  renderItem: ListRenderItem<Row>;
   compactCurrency: (value: number) => string;
+  platformAdmin: boolean;
+  setAdminMode: (mode: AdminMode) => void;
 }) {
+  const [ledgerMode, setLedgerMode] = useState<"list" | "grid">("list");
+
   return (
-    <>
-      <AdminModeSwitch
-        currentMode="society"
-        onChange={() => {}}
-        isPlatformAdmin={false}
-      />
-      <FlatList
-        data={data}
-        keyExtractor={(item) => (item.kind === "maintenance" ? item.record._id : item.user._id)}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.huge, gap: 8 }}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.card} />}
-        ListHeaderComponent={
-          <View style={{ gap: spacing.md }}>
-            <ScreenHeader
-              showBack
-              compact
-              eyebrow={me?.activeSociety?.name ?? "Administration"}
-              title="Society operations"
-              subtitle="Bills, members and access for the active society."
-              right={
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {tab === "residents" ? (
-                    <IconButton icon={UserPlus} accessibilityLabel="Add member" onPress={() => setAdding(true)} filled />
-                  ) : (
-                    <IconButton icon={Plus} accessibilityLabel="Raise maintenance" onPress={() => { createMutation.reset(); setRaising(true); }} filled disabled={users.length === 0} />
-                  )}
-                </View>
-              }
+    <Screen>
+      <ScreenHeader padded showBack title="Admin" subtitle="Society operations" />
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}>
+        <AdminModeSwitch
+          currentMode="society"
+          onChange={setAdminMode}
+          isSocietyAdmin={canManage}
+          isPlatformAdmin={platformAdmin}
+        />
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <SectionHeader
+          title={tabs.find((t) => t.key === tab)?.label ?? "Admin"}
+          right={
+            tab === "ledger" ? (
+              <IconButton
+                icon={ledgerMode === "list" ? Grid : User}
+                onPress={() => setLedgerMode((m) => (m === "list" ? "grid" : "list"))}
+                accessibilityLabel={ledgerMode === "list" ? "Grid view" : "List view"}
+              />
+            ) : null
+          }
+        />
+
+        <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md }}>
+          <TextField
+            label="Search"
+            placeholder="Search..."
+            value={search}
+            onChangeText={setSearch}
+            icon={Search}
+            style={{ marginBottom: spacing.sm }}
+          />
+
+          {(tab === "ledger" || tab === "residents") && (
+            <SegmentedControl
+              options={STATUS_FILTERS}
+              value={status}
+              onChange={setStatus}
             />
+          )}
 
-            {inviteCode ? (
-              <Pressable onPress={() => void copyInvite()} accessibilityRole="button">
-                <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="micro" color={colors.mutedForeground}>Invite code</AppText>
-                    <AppText variant="body" weight="700">{inviteCode}</AppText>
-                  </View>
-                  <Copy size={16} color={colors.primary} />
-                </Card>
-              </Pressable>
-            ) : null}
+          {(tab === "ledger" || tab === "residents") && notice && (
+            <AlertBanner tone="info" message={notice} onDismiss={() => setNotice(null)} />
+          )}
 
-            {notice ? <AlertBanner tone="success" message={notice} onDismiss={() => setNotice(null)} /> : null}
-            {usersQuery.isError && maintenanceQuery.isError ? (
-              <AlertBanner tone="danger" message={errorMessage(maintenanceQuery.error)} actionLabel="Retry" onAction={onRefresh} />
-            ) : null}
-
-            {loading ? (
-              <View style={{ gap: spacing.sm }}>
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <Skeleton height={112} radius={14} />
-                  <Skeleton height={112} radius={14} />
-                </View>
-              </View>
-            ) : (
-              <View style={{ gap: spacing.sm }}>
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <MetricTile icon={Users} label="Residents" value={String(stats.residents)} hint={`${stats.admins} admins/owners`} tone="primary" />
-                  <MetricTile icon={ShieldAlert} label="Overdue" value={String(stats.overdue)} hint={stats.overdue === 0 ? "All clear" : "Need follow-up"} tone={stats.overdue === 0 ? "success" : "danger"} />
-                </View>
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  <MetricTile icon={Wallet} label="Outstanding" value={compactCurrency(stats.outstanding)} hint="Across open bills" tone={stats.outstanding === 0 ? "success" : "warning"} />
-                  <MetricTile icon={IndianRupee} label="Collected" value={compactCurrency(stats.collected)} hint="All settled bills" tone="success" />
-                </View>
-              </View>
-            )}
-
-            <SegmentedControl options={SOCIETY_TABS} value={tab} onChange={(next) => { setTab(next); setSearch(""); }} />
-            <TextField icon={Search} value={search} onChangeText={setSearch} placeholder={tab === "ledger" ? "Search bills by resident or month" : "Search members by name or email"} autoCapitalize="none" autoCorrect={false} />
-            {tab === "ledger" ? <SegmentedControl options={STATUS_FILTERS} value={status} onChange={setStatus} /> : null}
-            <SectionHeader title={tab === "ledger" ? "Maintenance ledger" : "Members"} caption={`${data.length} ${tab === "ledger" ? (data.length === 1 ? "bill" : "bills") : (data.length === 1 ? "member" : "members")}`} />
-          </View>
-        }
-        ListEmptyComponent={
-          loading ? (
-            <View style={{ gap: 8 }}><Skeleton height={72} radius={14} /><Skeleton height={72} radius={14} /></View>
-          ) : activeError ? (
-          <Card>
+          {(activeError || loading) && (
             <ErrorState
-              message={errorMessage(activeError)}
-              onRetry={() => {
-                if (activeRefetch) void activeRefetch();
-              }}
+              message={activeError ? errorMessage(activeError) : "An error occurred"}
+              onRetry={activeRefetch}
             />
-          </Card>
-        ) : (
-          <Card><EmptyState icon={tab === "ledger" ? Wallet : Users} title={query ? "No matches" : tab === "ledger" ? "No bills yet" : "No members yet"} description={query ? "Try a different search." : tab === "ledger" ? "Raise the first maintenance bill." : "Add members by email."} /></Card>
-        )}
-      />
+          )}
 
-      {raising ? (
-        <RaiseMaintenanceSheet
-          visible
-          users={users}
-          loading={createMutation.isPending}
-          error={createMutation.isError ? errorMessage(createMutation.error) : undefined}
-          onClose={() => { setRaising(false); createMutation.reset(); }}
-          onSubmit={(input) => {
-            createMutation.mutate(input, {
-              onSuccess: (record: AdminMaintenanceRecord) => {
-                const resident = users.find((u) => u._id === input.userId);
-                setRaising(false);
-                setNotice(`${formatCurrency(record.monthlyAmount)} bill created for ${resident?.name ?? "the resident"}.`);
-              },
-            });
-          }}
-        />
-      ) : null}
+          {tab === "ledger" && ledgerMode === "grid" ? (
+            <View style={{ gap: spacing.md }}>
+              {data.map((row, index) =>
+                row.kind === "maintenance" ? (
+                  <Pressable
+                    key={row.record._id}
+                    onPress={() => router.push(`/invoice/${row.record._id}`)}
+                    style={({ pressed }) => ({
+                      backgroundColor: pressed ? colors.muted : colors.card,
+                      borderRadius: radius.lg,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: colors.border,
+                      padding: spacing.lg,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    })}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="body" weight="600">
+                        {recordResidentName(row.record)}
+                      </AppText>
+                      <AppText variant="caption" color={colors.mutedForeground}>
+                        {formatMonth(row.record.dueDate)} · {maintenanceStatusMeta(row.record.status).label}
+                      </AppText>
+                    </View>
+                    <View style={{ alignItems: "flex-end" }}>
+                      <AppText variant="body" weight="700" color={row.record.status === "paid" ? colors.success : colors.primary}>
+                        {formatCurrency(row.record.pendingAmount)}
+                      </AppText>
+                      <AppText variant="caption" color={colors.mutedForeground}>
+                        {compactCurrency(row.record.monthlyAmount)} / month
+                      </AppText>
+                    </View>
+                  </Pressable>
+                ) : null
+              )}
+              {data.length === 0 && (
+                <EmptyState
+                  icon={Wallet}
+                  title="No bills found"
+                  description={query ? "Try adjusting your search or filter." : "No maintenance records for this period."}
+                />
+              )}
+            </View>
+          ) : tab === "ledger" ? (
+            <FlatList
+              data={data}
+              renderItem={renderItem}
+              keyExtractor={(item) =>
+                item.kind === "maintenance" ? item.record._id : item.user._id
+              }
+              refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              }
+              ListEmptyComponent={
+                <EmptyState
+                  icon={Wallet}
+                  title="No bills found"
+                  description={query ? "Try adjusting your search or filter." : "No maintenance records for this period."}
+                />
+              }
+              contentContainerStyle={{ paddingBottom: spacing.xl }}
+            />
+          ) : tab === "residents" ? (
+            <FlatList
+              data={data}
+              renderItem={renderItem}
+              keyExtractor={(item) => (item.kind === "user" ? item.user._id : "")}
+              refreshControl={
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+              }
+              ListEmptyComponent={
+                <EmptyState
+                  icon={Users}
+                  title="No members found"
+                  description={query ? "Try adjusting your search." : "No members in this society yet."}
+                />
+              }
+              contentContainerStyle={{ paddingBottom: spacing.xl }}
+            />
+          ) : null}
 
-      {adding ? (
-        <AddMemberSheet
-          visible
-          onClose={() => setAdding(false)}
-          onAdded={(name) => { setAdding(false); setNotice(`${name} added to this society.`); void usersQuery.refetch(); }}
-        />
-      ) : null}
-    </>
+          {tab === "residents" && !loading && (
+            <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
+              <SectionHeader title="Add Member" />
+              <AddMemberSheet
+                onAdded={(name) => setNotice(`${name} was added to this society.`)}
+              />
+            </View>
+          )}
+        </View>
+      </View>
+    </Screen>
   );
 }
 
-function AddMemberSheet({
-  visible,
-  onClose,
-  onAdded,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onAdded: (name: string) => void;
-}) {
+function AddMemberSheet({ onAdded }: { onAdded: (name: string) => void }) {
   const { colors, spacing } = useAppTheme();
+  const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
-  const [lookup, setLookup] = useState<MemberLookupUser | null | "none">("none");
+  const [lookup, setLookup] = useState<MemberLookupUser | "none" | null>(null);
+  const [looking, setLooking] = useState(false);
   const [role, setRole] = useState<"resident" | "admin">("resident");
   const [flat, setFlat] = useState("");
   const [loading, setLoading] = useState(false);
-  const [looking, setLooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const doLookup = async () => {
-    if (!email.trim()) return;
+    if (!email.trim() || looking) return;
     setLooking(true);
     setError(null);
-    setLookup("none");
+    setLookup(null);
     try {
       const user = await lookupMember(email.trim().toLowerCase());
-      setLookup(user ?? null);
-      if (!user) setError("No account found. Ask the person to sign up first.");
+      setLookup(user ?? "none");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -817,16 +773,16 @@ function AddMemberSheet({
   };
 
   const doAdd = async () => {
-    if (!lookup || lookup === "none") return;
-    if (lookup.alreadyMember) {
-      setError("This person is already a member.");
-      return;
-    }
+    if (!lookup || lookup === "none" || loading) return;
     setLoading(true);
     setError(null);
     try {
       const member = await addSocietyMember({ email: lookup.email, role, flat: flat.trim() || undefined });
       onAdded(member.name);
+      setVisible(false);
+      setEmail("");
+      setLookup(null);
+      setFlat("");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -835,7 +791,7 @@ function AddMemberSheet({
   };
 
   return (
-    <Sheet visible={visible} onClose={loading ? () => undefined : onClose} title="Add member" description="Look up an existing account by email and add them to this society.">
+    <Sheet visible={visible} onClose={loading ? () => undefined : () => setVisible(false)} title="Add member" description="Look up an existing account by email and add them to this society.">
       <TextField label="Email" value={email} onChangeText={(t) => { setEmail(t); setLookup("none"); }} autoCapitalize="none" keyboardType="email-address" placeholder="person@example.com" />
       <Button label="Look up" variant="secondary" onPress={() => void doLookup()} loading={looking} disabled={!email.trim() || looking} />
 

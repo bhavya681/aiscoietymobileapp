@@ -81,8 +81,12 @@ export async function calculateInterest(input: {
   asOfDate: string;
   recalculate?: boolean;
   reason?: string;
-}): Promise<InterestCalculation> {
-  const response = await api.post<ApiEnvelope<InterestCalculation>>(
+}): Promise<{ calculation: InterestCalculation; replayed: boolean; bill?: Bill }> {
+  const response = await api.post<ApiEnvelope<{
+    calculation: InterestCalculation;
+    replayed: boolean;
+    bill?: Bill;
+  }>>(
     "/billing/interest/calculate",
     input
   );
@@ -111,7 +115,7 @@ export async function getInterestHistory(params?: {
 
 export async function waiveInterest(input: InterestWaiverInput): Promise<{ ok: boolean; waivedAmountPaise?: number }> {
   const response = await api.post<ApiEnvelope<{ ok: boolean; waivedAmountPaise?: number }>>(
-    "/billing/interest/waive",
+    "/billing/interest/waiver",
     input
   );
 
@@ -120,7 +124,7 @@ export async function waiveInterest(input: InterestWaiverInput): Promise<{ ok: b
 
 export async function reverseInterest(input: InterestReversalInput): Promise<{ ok: boolean }> {
   const response = await api.post<ApiEnvelope<{ ok: boolean }>>(
-    "/billing/interest/reverse",
+    "/billing/interest/reversal",
     input
   );
 

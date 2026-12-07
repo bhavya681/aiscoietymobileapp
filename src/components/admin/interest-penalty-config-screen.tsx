@@ -22,7 +22,6 @@ import {
   formatCurrency,
   formatDate,
   formatPercent,
-  parseBasisPoints,
 } from "@/utils/format";
 
 import {
@@ -260,7 +259,7 @@ function InterestTab({
 
     try {
       await createInterestConfigMutation.mutateAsync({
-        annualRatePercent: parseBasisPoints(interestForm.annualRatePercent),
+        annualRatePercent: interestForm.annualRatePercent,
         effectiveFrom: interestForm.effectiveFrom,
         effectiveTo: interestForm.effectiveTo || null,
         gracePeriodDays: interestForm.gracePeriodDays,
@@ -390,7 +389,7 @@ function InterestTab({
       ) : (
         <FlatList
           data={interestConfigsQuery.data ?? []}
-          keyExtractor={(item) => item._id}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => <InterestConfigRow config={item} colors={colors} spacing={spacing} radius={radius} />}
           ListEmptyComponent={<EmptyState icon={Settings} title="No configurations" />}
         />
@@ -415,32 +414,55 @@ function InterestTab({
             <Card style={{ gap: spacing.sm, backgroundColor: colors.successSoft }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <View>
-                  <AppText variant="micro" color={colors.mutedForeground}>Bill ID</AppText>
-                  <AppText variant="bodySmall" weight="600">{previewResult.billId}</AppText>
+                  <AppText variant="micro" color={colors.mutedForeground}>Bill</AppText>
+                  <AppText variant="bodySmall" weight="600">{previewResult.bill.billNumber || previewResult.bill._id}</AppText>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
                   <AppText variant="micro" color={colors.mutedForeground}>As of</AppText>
-                  <AppText variant="bodySmall" weight="600">{formatDate(previewResult.asOfDate)}</AppText>
+                  <AppText variant="bodySmall" weight="600">{formatDate(previewResult.calculation.periodEnd)}</AppText>
                 </View>
               </View>
+              {!previewResult.eligible ? (
+                <AppText variant="caption" color={colors.mutedForeground}>{previewResult.reason}</AppText>
+              ) : null}
               <View style={{ flexDirection: "row", gap: spacing.lg, marginTop: spacing.sm }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Principal</AppText>
-                  <AppText variant="body" weight="700">{formatCurrency(previewResult.principalPaise / 100)}</AppText>
+                  <AppText variant="body" weight="700">{formatCurrency(previewResult.bill.outstandingPrincipalPaise !== undefined ? previewResult.bill.outstandingPrincipalPaise / 100 : previewResult.calculation.principalPaise / 100)}</AppText>
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Annual Rate</AppText>
-                  <AppText variant="body" weight="700">{formatPercent(previewResult.interestRateAnnual / 10000)}</AppText>
+                  <AppText variant="body" weight="700">
+                    {typeof previewResult.calculation.annualRateBasisPoints === "number"
+                      ? formatPercent(previewResult.calculation.annualRateBasisPoints)
+                      : String(previewResult.calculation.annualRateBasisPoints)}
+                  </AppText>
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Days</AppText>
-                  <AppText variant="body" weight="700">{previewResult.days}</AppText>
+                  <AppText variant="body" weight="700">{previewResult.calculation.chargedDays}</AppText>
                 </View>
               </View>
-              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, gap: 4 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <AppText variant="label" weight="700">Interest Due</AppText>
-                  <AppText variant="label" weight="700">{formatCurrency(previewResult.interestPaise / 100)}</AppText>
+                  <AppText variant="caption" color={colors.mutedForeground}>Calculated interest</AppText>
+                  <AppText variant="caption" weight="600">{formatCurrency(previewResult.calculation.interestPaise / 100)}</AppText>
+                </View>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <AppText variant="caption" color={colors.mutedForeground}>Already posted</AppText>
+                  <AppText variant="caption" weight="600">{formatCurrency(previewResult.alreadyPostedPaise / 100)}</AppText>
+                </View>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <AppText variant="label" weight="700">Incremental interest</AppText>
+                  <AppText variant="label" weight="700">{formatCurrency(previewResult.incrementalPaise / 100)}</AppText>
+                </View>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <AppText variant="caption" color={colors.mutedForeground}>Interest due</AppText>
+                  <AppText variant="caption" weight="600">{formatCurrency(previewResult.interestDuePaise / 100)}</AppText>
+                </View>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <AppText variant="caption" color={colors.mutedForeground}>Total due</AppText>
+                  <AppText variant="caption" weight="600">{formatCurrency(previewResult.totalDuePaise / 100)}</AppText>
                 </View>
               </View>
             </Card>
@@ -647,7 +669,7 @@ function PenaltyTab({
       ) : (
         <FlatList
           data={penaltyConfigsQuery.data ?? []}
-          keyExtractor={(item) => item._id}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => <PenaltyConfigRow config={item} colors={colors} spacing={spacing} radius={radius} />}
           ListEmptyComponent={<EmptyState icon={Settings} title="No configurations" />}
         />
@@ -662,7 +684,7 @@ function InterestConfigRow({ config, colors, spacing, radius }: { config: Intere
     <Card style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <View style={{ gap: 2 }}>
-          <AppText variant="bodySmall" weight="600">{formatPercent(config.annualRateBasisPoints / 10000)} annual</AppText>
+          <AppText variant="bodySmall" weight="600">{formatPercent(config.annualRateBasisPoints)} annual</AppText>
           <AppText variant="caption" color={colors.mutedForeground}>Config v{config.version} • {config.dayCountConvention} • {config.roundingPolicy}</AppText>
         </View>
         <Badge label={isActive ? "Active" : "Expired"} tone={isActive ? "success" : "neutral"} size="sm" />
@@ -690,7 +712,7 @@ function InterestConfigRow({ config, colors, spacing, radius }: { config: Intere
 
 function PenaltyConfigRow({ config, colors, spacing, radius }: { config: PenaltyConfig; colors: any; spacing: any; radius: any }) {
   const isActive = !config.effectiveTo || new Date(config.effectiveTo) >= new Date();
-  const modeLabel = config.mode === "fixed" ? `₹${formatCurrency(config.fixedAmountPaise / 100)}` : `${formatPercent(config.percentBasisPoints / 10000)}`;
+  const modeLabel = config.mode === "fixed" ? formatCurrency(config.fixedAmountPaise / 100) : formatPercent(config.percentBasisPoints);
   return (
     <Card style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

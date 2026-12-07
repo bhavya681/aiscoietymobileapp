@@ -9,11 +9,13 @@ export async function sendChatMessage(input: {
   message: string;
   history?: ChatHistoryMessage[];
   confirmActionId?: string;
+  adminMode?: "resident" | "society" | "platform";
 }): Promise<ChatResponse> {
   const response = await api.post<ApiEnvelope<ChatResponse>>("/ai/chat", {
     message: input.message,
     history: input.history ?? [],
     confirmActionId: input.confirmActionId,
+    adminMode: input.adminMode,
   });
 
   return {

@@ -143,7 +143,7 @@ export function ChangePasswordSheet({ visible, onClose }: ChangePasswordSheetPro
       />
 
       <AppText variant="micro" color={colors.mutedForeground} style={{ lineHeight: 17 }}>
-        homora has no email reset flow. If you have forgotten your password,
+        SocietyAI has no email reset flow. If you have forgotten your password,
         contact your society office to verify your identity.
       </AppText>
     </Sheet>

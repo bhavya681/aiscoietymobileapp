@@ -46,8 +46,12 @@ export default function NotificationsScreen() {
   };
 
   const handleMarkAllRead = () => {
-    if (unreadCount.count > 0) {
-      markAllRead.mutate();
+    const unreadIds = notifications
+      .filter((notification) => !notification.read)
+      .map((notification) => notification._id);
+
+    if (unreadIds.length > 0) {
+      markAllRead.mutate(unreadIds);
     }
   };
 

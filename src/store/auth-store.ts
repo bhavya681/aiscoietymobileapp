@@ -33,7 +33,7 @@ import { deleteStoredItem, getStoredItem, setStoredItem } from "@/utils/storage"
 
 export type AuthMode = "bearer" | "cookie";
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
-export type AdminMode = "society" | "platform";
+export type AdminMode = "resident" | "society" | "platform";
 
 type PersistedSession = {
   version: 2;
@@ -172,7 +172,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   token: null,
   mode: "bearer",
-  adminMode: "society",
+  adminMode: "resident",
   offline: false,
   sessionExpired: false,
   error: null,
@@ -326,7 +326,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const mode: AuthMode = result.token ? "bearer" : "cookie";
     clearAccountCaches();
 
-    const initialAdminMode: AdminMode = isPlatformAdmin(profile) ? "platform" : "society";
+    const isPlatAdmin = isPlatformAdmin(profile);
+    const canManageSoc = canManageActiveSociety(profile);
+    const initialAdminMode: AdminMode = isPlatAdmin ? "platform" : canManageSoc ? "society" : "resident";
 
     set({
       status: "authenticated",

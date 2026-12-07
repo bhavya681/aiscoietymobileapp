@@ -59,3 +59,14 @@ export async function createMaintenance(input: {
 
   return response.data.maintenance;
 }
+
+export async function getFinancialSummary() {
+  const response = await api.get('/admin/financial-summary');
+  return response.data;
+}
+
+export async function getAdminCharts() {
+  const response = await api.get('/admin/charts');
+  return response.data;
+}
+

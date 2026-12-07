@@ -44,7 +44,7 @@ export function normalizeApiError(error: unknown): ApiError {
 
     if (!error.response) {
       return new ApiError(
-        "Unable to reach homora. Check your internet connection and try again.",
+        "Unable to reach SocietyAI. Check your internet connection and try again.",
         undefined,
         error.code
       );
@@ -95,7 +95,7 @@ function defaultMessageForStatus(status: number): string {
   }
 
   if (status >= 500) {
-    return "homora is having trouble right now. Please try again shortly.";
+    return "SocietyAI is having trouble right now. Please try again shortly.";
   }
 
   return "Something went wrong. Please try again.";

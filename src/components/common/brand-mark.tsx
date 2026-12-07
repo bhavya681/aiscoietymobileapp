@@ -1,38 +1,52 @@
-import { Image, StyleSheet, View } from "react-native";
+import {
+  Image,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
-const LOGO = require("../../../assets/images/mainlogo-white.png");
+const LOGO = require("../../../assets/images/mainlogo-square.png");
 
 /**
- * Homora brand mark. Uses the official main logo artwork so branding stays
- * consistent across every screen. A soft light backdrop keeps the logo
- * readable in dark mode where the artwork itself is dark.
+ * SocietyAI brand mark. Uses the official square logo artwork so it never
+ * crops or stretches, with a soft light backdrop that keeps it readable in
+ * dark mode. The container is constrained and clips its content so the logo
+ * can never overflow its bounds.
  */
-export function BrandMark({ size = 44 }: { size?: number }) {
-  const radius = size * 0.28;
-  const padding = Math.max(2, Math.round(size * 0.08));
+export function BrandMark({
+  size = 44,
+  style,
+}: {
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const radius = Math.round(size * 0.28);
+  const padding = Math.max(2, Math.round(size * 0.06));
+  const inner = Math.max(0, size - padding * 2);
 
   return (
     <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        padding,
-        backgroundColor: "#F4F7F5",
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(0,0,0,0.06)",
-      }}
+      style={[
+        styles.mark,
+        {
+          width: size,
+          height: size,
+          borderRadius: radius,
+          padding,
+        },
+        style,
+      ]}
     >
       <Image
         source={LOGO}
-        style={{ width: size - padding * 2, height: size - padding * 2, borderRadius: radius - padding }}
-        resizeMode="cover"
+        style={{ width: inner, height: inner }}
+        resizeMode="contain"
         accessibilityIgnoresInvertColors
+        accessibilityLabel="SocietyAI"
       />
     </View>
   );
@@ -50,22 +64,23 @@ export function BrandLockup({
   return (
     <View style={styles.row}>
       <BrandMark size={size} />
-      <View style={{ gap: 2 }}>
-        <View style={styles.wordmark}>
-          <AppText
-            variant="label"
-            weight="800"
-            style={{ fontSize: 18, letterSpacing: -0.5 }}
-          >
-            homora
-          </AppText>
-        </View>
+      <View style={styles.text}>
+        <AppText
+          variant="label"
+          weight="800"
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={styles.wordmark}
+        >
+          SocietyAI
+        </AppText>
         {subtitle ? (
           <AppText
             variant="micro"
             color={colors.mutedForeground}
-            style={{ letterSpacing: 0.5, textTransform: "uppercase" }}
             numberOfLines={1}
+            ellipsizeMode="tail"
+            style={styles.subtitle}
           >
             {subtitle}
           </AppText>
@@ -76,13 +91,33 @@ export function BrandLockup({
 }
 
 const styles = StyleSheet.create({
+  mark: {
+    flexShrink: 0,
+    backgroundColor: "#F4F7F5",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(0,0,0,0.06)",
+    overflow: "hidden",
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  text: {
+    flexShrink: 1,
+    minWidth: 0,
+    gap: 2,
   },
   wordmark: {
-    flexDirection: "row",
-    alignItems: "baseline",
+    fontSize: 18,
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
   },
 });

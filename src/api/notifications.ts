@@ -21,10 +21,16 @@ export async function markNotificationRead(notificationId: string): Promise<bool
   return response.data.success ?? false;
 }
 
-export async function markAllNotificationsRead(): Promise<boolean> {
-  const response = await api.post<ApiEnvelope<{ success: boolean }>>(
-    "/notifications/read-all"
+export async function markAllNotificationsRead(
+  notificationIds: string[]
+): Promise<boolean> {
+  if (notificationIds.length === 0) {
+    return true;
+  }
+
+  await Promise.all(
+    notificationIds.map((id) => markNotificationRead(id))
   );
 
-  return response.data.success ?? false;
+  return true;
 }

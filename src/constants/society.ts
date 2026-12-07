@@ -20,3 +20,21 @@ export const QUICK_PROMPTS = [
   "What happens if I pay late?",
   "Show me my latest invoice.",
 ] as const;
+
+export const QUICK_PROMPTS_SOCIETY_ADMIN = [
+  "What is the total outstanding for this society?",
+  "Show me the monthly collection report.",
+  "Generate bills for next month.",
+  "How do I configure interest and penalty rates?",
+  "What are the overdue payments this month?",
+  "Show me the financial period status.",
+] as const;
+
+export const QUICK_PROMPTS_PLATFORM_ADMIN = [
+  "Show me platform-wide analytics.",
+  "List all societies and their status.",
+  "What are the top 5 societies by outstanding?",
+  "Show me recent platform payments.",
+  "How do I manage society administrators?",
+  "Generate a platform financial summary.",
+] as const;

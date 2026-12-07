@@ -173,7 +173,7 @@ export default function LoginScreen() {
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 5 }}>
             <AppText variant="bodySmall" color={colors.mutedForeground}>
-              New to homora?
+              New to SocietyAI?
             </AppText>
             <Pressable
               accessibilityRole="link"
