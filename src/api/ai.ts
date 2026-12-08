@@ -24,6 +24,7 @@ export async function sendChatMessage(input: {
     toolCalls: response.data.toolCalls ?? [],
     source: response.data.source ?? "none",
     confirmation: response.data.confirmation ?? null,
+    report: response.data.report ?? null,
     payment: response.data.payment,
   };
 }

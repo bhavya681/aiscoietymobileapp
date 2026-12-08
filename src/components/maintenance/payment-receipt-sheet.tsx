@@ -100,6 +100,7 @@ export function PaymentReceiptSheet({
                 lineHeight: 36,
                 fontWeight: "700",
                 letterSpacing: -1,
+                fontVariant: ["tabular-nums"],
               }}
             >
               {formatCurrency(receipt.amount)}

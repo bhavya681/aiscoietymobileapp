@@ -7,6 +7,7 @@ import {
 } from "react-native";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 export type CardProps = {
   children: React.ReactNode;
@@ -28,6 +29,7 @@ export function Card({
   accessibilityLabel,
 }: CardProps) {
   const { colors, radius, spacing, elevation } = useAppTheme();
+  const { isSmall, isLarge } = useScreenSize();
 
   const background =
     tone === "muted"
@@ -38,13 +40,24 @@ export function Card({
           ? "transparent"
           : colors.card;
 
+  const padding = padded
+    ? isSmall
+      ? spacing.md
+      : isLarge
+        ? spacing.xl
+        : spacing.lg
+    : 0;
+
+  const borderRadius = isSmall ? radius.md : radius.lg;
+
   const baseStyle: StyleProp<ViewStyle> = [
     styles.base,
     {
       backgroundColor: background,
-      borderColor: tone === "primary" ? colors.primary + "30" : colors.border,
-      borderRadius: radius.lg,
-      padding: padded ? spacing.lg : 0,
+      borderColor:
+        tone === "primary" ? colors.primary + "30" : colors.border,
+      borderRadius,
+      padding,
     },
     elevated && tone !== "transparent" ? elevation : null,
     style,
@@ -56,9 +69,10 @@ export function Card({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
+        hitSlop={isSmall ? 8 : 4}
         style={({ pressed }) => [
           baseStyle,
-          { opacity: pressed ? 0.86 : 1 },
+          { opacity: pressed ? 0.88 : 1 },
         ]}
       >
         {children}

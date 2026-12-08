@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import type {
   ChatConfirmation,
+  ChatReport,
   ChatResponse,
   ChatSource,
   ChatToolCall,
@@ -15,6 +16,7 @@ export type AssistantMessage = {
   toolCalls?: ChatToolCall[];
   source?: ChatSource;
   confirmation?: ChatConfirmation | null;
+  report?: ChatReport | null;
   payment?: ChatResponse["payment"];
   isError?: boolean;
   createdAt: number;

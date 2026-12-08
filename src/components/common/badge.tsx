@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 import type { StatusTone } from "@/utils/format";
 
 type BadgeProps = {
@@ -13,7 +14,12 @@ type BadgeProps = {
 
 export function Badge({ label, tone = "neutral", size = "sm", dot = true }: BadgeProps) {
   const { colors, radius } = useAppTheme();
+  const { isSmall, isLarge } = useScreenSize();
   const palette = getBadgePalette(tone, colors);
+
+  const horizontalPadding = size === "sm" ? (isSmall ? 6 : 8) : isLarge ? 12 : 10;
+  const verticalPadding = size === "sm" ? (isSmall ? 2 : 3) : isLarge ? 6 : 5;
+  const dotSize = size === "sm" ? (isSmall ? 4 : 5) : 6;
 
   return (
     <View
@@ -22,18 +28,18 @@ export function Badge({ label, tone = "neutral", size = "sm", dot = true }: Badg
         {
           backgroundColor: palette.background,
           borderRadius: radius.pill,
-          paddingHorizontal: size === "sm" ? 8 : 10,
-          paddingVertical: size === "sm" ? 3 : 5,
-          gap: dot ? 5 : 0,
+          paddingHorizontal: horizontalPadding,
+          paddingVertical: verticalPadding,
+          gap: dot ? 4 : 0,
         },
       ]}
     >
       {dot ? (
         <View
           style={{
-            width: 5,
-            height: 5,
-            borderRadius: 3,
+            width: dotSize,
+            height: dotSize,
+            borderRadius: dotSize / 2,
             backgroundColor: palette.foreground,
           }}
         />

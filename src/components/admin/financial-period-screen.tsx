@@ -635,7 +635,7 @@ function ReviewTab({
   }
 
   const requests = overrideRequestsForReviewQuery.data?.requests ?? [];
-  const filteredRequests = statusFilter === "all" ? requests : requests.filter((r) => r.status === statusFilter);
+  const filteredRequests = statusFilter === "all" ? requests : requests.filter((r: OverrideRequest) => r.status === statusFilter);
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.xl, gap: spacing.lg }}>

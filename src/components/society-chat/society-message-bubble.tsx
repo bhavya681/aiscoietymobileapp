@@ -25,20 +25,20 @@ export function SocietyMessageBubble({
       ? "info"
       : "neutral";
 
+  const bubbleStyle = [
+    styles.bubble,
+    {
+      backgroundColor: isMine ? colors.primary : colors.card,
+      borderColor: isMine ? colors.primary : colors.border,
+      borderBottomLeftRadius: isMine ? radius.lg : radius.xs,
+      borderBottomRightRadius: isMine ? radius.xs : radius.lg,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm + 1,
+    },
+  ];
+
   const bubble = (
-    <View
-      style={[
-        styles.bubble,
-        {
-          backgroundColor: isMine ? colors.primary : colors.card,
-          borderColor: isMine ? colors.primary : colors.border,
-          borderBottomLeftRadius: isMine ? radius.lg : radius.xs,
-          borderBottomRightRadius: isMine ? radius.xs : radius.lg,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm + 1,
-        },
-      ]}
-    >
+    <View style={bubbleStyle}>
       <AppText
         variant="bodySmall"
         color={isMine ? colors.primaryForeground : colors.foreground}
@@ -57,21 +57,25 @@ export function SocietyMessageBubble({
   );
 
   if (isMine) {
-    return (
-      <View style={{ alignItems: "flex-end", gap: 4 }}>
-        {bubble}
-      </View>
-    );
+    return <View style={{ alignItems: "flex-end", gap: 4 }}>{bubble}</View>;
   }
+
+  const avatar = showAvatar ? (
+    <Avatar name={message.sender.name} size={30} tone="muted" />
+  ) : (
+    <View style={{ width: 30 }} />
+  );
+
+  const roleIcon =
+    message.sender.role === "owner" ? (
+      <ShieldCheck size={11} color={colors.primary} />
+    ) : message.sender.role === "admin" ? (
+      <UserRound size={11} color={colors.mutedForeground} />
+    ) : null;
 
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-      {showAvatar ? (
-        <Avatar name={message.sender.name} size={30} tone="muted" />
-      ) : (
-        <View style={{ width: 30 }} />
-      )}
-
+      {avatar}
       <View style={{ flex: 1, gap: 4 }}>
         <View
           style={{
@@ -90,11 +94,7 @@ export function SocietyMessageBubble({
             size="sm"
             dot={false}
           />
-          {message.sender.role === "owner" ? (
-            <ShieldCheck size={11} color={colors.primary} />
-          ) : message.sender.role === "admin" ? (
-            <UserRound size={11} color={colors.mutedForeground} />
-          ) : null}
+          {roleIcon}
         </View>
         {bubble}
       </View>
@@ -105,6 +105,6 @@ export function SocietyMessageBubble({
 const styles = StyleSheet.create({
   bubble: {
     maxWidth: "88%",
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
   },
 });

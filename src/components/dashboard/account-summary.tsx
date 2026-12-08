@@ -2,8 +2,8 @@ import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { Card } from "@/components/common/card";
-import { numeric } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { formatCurrency } from "@/utils/format";
 
 type AccountSummaryProps = {
   monthlyAmount: number;
@@ -30,10 +30,10 @@ export function AccountSummary({
         : "Upcoming";
 
   return (
-    <Card padded={false} style={styles.row}>
+    <Card tone="default" padded={false} style={styles.row}>
       <Stat
         label="Monthly"
-        value={monthlyAmount ? `₹${monthlyAmount.toLocaleString("en-IN")}` : "—"}
+        value={monthlyAmount ? formatCurrency(monthlyAmount) : "—"}
         hint={monthlyAmount ? "Standard tariff" : "Not raised"}
       />
       <Divider color={colors.border} />
@@ -52,7 +52,7 @@ export function AccountSummary({
       <Divider color={colors.border} />
       <Stat
         label="Paid to date"
-        value={`₹${totalPaid.toLocaleString("en-IN")}`}
+        value={formatCurrency(totalPaid)}
         hint={`${paidCount} ${paidCount === 1 ? "receipt" : "receipts"}`}
       />
     </Card>
@@ -90,7 +90,7 @@ function Stat({
           lineHeight: 23,
           letterSpacing: -0.4,
           marginTop: 3,
-          ...numeric,
+          fontVariant: ["tabular-nums"],
         }}
       >
         {value}

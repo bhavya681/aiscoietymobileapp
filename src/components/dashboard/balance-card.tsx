@@ -3,7 +3,6 @@ import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
-import { numeric } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { dueLabel, formatCurrency, formatDate } from "@/utils/format";
 
@@ -86,7 +85,7 @@ export function BalanceCard({
           letterSpacing: -1.4,
           fontWeight: "700",
           marginTop: spacing.md,
-          ...numeric,
+          fontVariant: ["tabular-nums"],
         }}
       >
         {formatCurrency(totalPending)}
@@ -122,7 +121,7 @@ export function BalanceCard({
           <AppText
             variant="bodySmall"
             weight="600"
-            style={{ color: ink, ...numeric }}
+            style={{ color: ink, fontVariant: ["tabular-nums"] }}
           >
             {monthlyAmount ? formatCurrency(monthlyAmount) : "Not raised yet"}
           </AppText>

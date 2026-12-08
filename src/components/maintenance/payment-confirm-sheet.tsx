@@ -85,6 +85,7 @@ export function PaymentConfirmSheet({
                 fontWeight: "700",
                 letterSpacing: -1.2,
                 color: colors.foreground,
+                fontVariant: ["tabular-nums"],
               }}
             >
               {formatCurrency(record.pendingAmount)}

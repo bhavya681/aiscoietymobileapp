@@ -14,6 +14,32 @@ import type {
   PenaltyCharge,
 } from "@/types/api";
 
+export async function getBills(params?: {
+  all?: boolean | string;
+  page?: number;
+  limit?: number;
+  billingPeriod?: string;
+  status?: string;
+  userId?: string;
+}): Promise<{ bills: Bill[]; total?: number; page?: number; limit?: number }> {
+  const response = await api.get<ApiEnvelope<{ bills: Bill[]; total?: number; page?: number; limit?: number }>>(
+    "/billing",
+    { params }
+  );
+  return response.data;
+}
+
+export async function updateBill(
+  billId: string,
+  input: { amount?: number; dueDate?: string; reason?: string; status?: string }
+): Promise<Bill> {
+  const response = await api.patch<ApiEnvelope<{ bill: Bill }>>(
+    `/billing/${billId}`,
+    input
+  );
+  return response.data.bill;
+}
+
 export async function generateBills(
   input: GenerateBillsInput,
   idempotencyKey?: string

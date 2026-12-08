@@ -125,6 +125,20 @@ export type ChatToolCall = {
 
 export type ChatSource = "rag" | "tool" | "both" | "none" | "confirmation";
 
+export type ChatReport = {
+  id?: string;
+  reportType: string;
+  title: string;
+  filename: string;
+  downloadPath: string;
+  generatedAt: string;
+  periodLabel?: string;
+  societyName: string;
+  rowCount: number;
+  summary?: { label: string; value: string }[];
+  notes?: string | null;
+};
+
 export type ChatResponse = {
   message: string;
   /** OpenUI Lang program. Rendered by the safe client-side parser. */
@@ -132,6 +146,7 @@ export type ChatResponse = {
   toolCalls?: ChatToolCall[];
   source?: ChatSource;
   confirmation?: ChatConfirmation | null;
+  report?: ChatReport | null;
   payment?: PaymentResponse & { method?: PaymentMethod | string };
 };
 

@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import {
-  History,
   Home,
+  History,
   MessageCircle,
   MessageSquareText,
   ReceiptText,
@@ -27,15 +27,15 @@ function TabIcon({
   return (
     <View
       style={{
-        width: 46,
-        height: 27,
-        borderRadius: radius.sm,
+        width: 44,
+        height: 28,
+        borderRadius: radius.md,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: focused ? colors.primarySoft : "transparent",
       }}
     >
-      <Icon size={19} color={color as string} strokeWidth={focused ? 2.3 : 1.9} />
+      <Icon size={20} color={color as string} strokeWidth={focused ? 2.4 : 1.8} />
     </View>
   );
 }
@@ -53,23 +53,28 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
-          height: 62 + bottomPadding,
+          height: 68 + bottomPadding,
           paddingBottom: bottomPadding,
-          paddingTop: 7,
+          paddingTop: 10,
+          paddingHorizontal: 8,
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopLeftRadius: 0,
+          borderTopRightRadius: 0,
           elevation: 0,
           shadowOpacity: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: "600",
-          letterSpacing: 0.1,
-          marginTop: 3,
+          letterSpacing: 0.2,
+          marginTop: 4,
+          textTransform: "none",
         },
         tabBarItemStyle: {
           paddingVertical: 2,
+          paddingHorizontal: 4,
         },
       }}
     >
@@ -103,7 +108,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="society-chat"
         options={{
-          title: "Society chat",
+          title: "Chat",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon icon={MessageCircle} color={color} focused={focused} />
           ),

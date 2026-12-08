@@ -16,7 +16,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
   const { colors, radius } = useAppTheme();
 
   return (
-    <Card padded={false} style={styles.container}>
+    <Card tone="default" padded={false} style={styles.container}>
       {actions.map((action, index) => (
         <View
           key={action.key}
@@ -38,8 +38,8 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
           >
             <View
               style={{
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 borderRadius: radius.sm,
                 backgroundColor: colors.primarySoft,
                 alignItems: "center",
@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     alignItems: "center",
-    gap: 7,
-    paddingVertical: 14,
+    gap: 8,
+    paddingVertical: 16,
     paddingHorizontal: 4,
   },
 });

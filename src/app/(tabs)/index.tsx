@@ -19,6 +19,8 @@ import { SectionHeader } from "@/components/common/section-header";
 import { DashboardSkeleton } from "@/components/common/skeleton";
 import { ThemeSwitch } from "@/components/common/theme-switch";
 import { AccountSummary } from "@/components/dashboard/account-summary";
+import { AdminModeSelector } from "@/components/admin/admin-mode-selector";
+import { Card } from "@/components/common/card";
 import { AdminBanner } from "@/components/dashboard/admin-banner";
 import { AiEntryCard } from "@/components/dashboard/ai-entry-card";
 import { BalanceCard } from "@/components/dashboard/balance-card";
@@ -32,7 +34,7 @@ import {
 } from "@/features/maintenance/queries";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import type { MaintenanceRecord } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency } from "@/utils/format";
@@ -61,6 +63,8 @@ export default function HomeScreen() {
   const { colors, spacing, radius } = useAppTheme();
   const user = useAuthStore((state) => state.user);
   const offline = useAuthStore((state) => state.offline);
+  const adminMode = useAuthStore((state) => state.adminMode);
+  const setAdminMode = useAuthStore((state) => state.setAdminMode);
   const refreshProfile = useAuthStore((state) => state.refreshProfile);
 
   const pendingQuery = usePendingMaintenance();
@@ -168,14 +172,22 @@ export default function HomeScreen() {
         <SocietySwitcher />
       </View>
 
-      {offline ? (
+      {offline && (
         <View style={{ marginBottom: spacing.md }}>
           <AlertBanner tone="warning" title="Showing saved profile" message="You are offline or the server is unreachable. Some figures may be out of date." />
         </View>
-      ) : null}
+      )}
 
-      {canManageActiveSociety(user) ? (
-        <View style={{ marginBottom: spacing.md }}>
+      {canManageActiveSociety(user) || isPlatformAdmin(user) ? (
+        <View style={{ marginBottom: spacing.md, gap: spacing.md }}>
+          <Card style={{ padding: spacing.md, gap: spacing.md }}>
+            <AdminModeSelector
+              currentMode={adminMode}
+              onChange={setAdminMode}
+              isSocietyAdmin={canManageActiveSociety(user)}
+              isPlatformAdmin={isPlatformAdmin(user)}
+            />
+          </Card>
           <AdminBanner onPress={() => router.push("/admin")} />
         </View>
       ) : null}
@@ -204,24 +216,26 @@ export default function HomeScreen() {
               <View style={styles.breakdownRow}>
                 <View style={{ flex: 1, gap: 1 }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Principal</AppText>
-                  <AppText variant="bodySmall" weight="600">{formatCurrency(totalPrincipal / 100)}</AppText>
+                  <AppText variant="bodySmall" weight="600" style={{ fontVariant: ["tabular-nums"] }}>
+                    {formatCurrency(totalPrincipal / 100)}
+                  </AppText>
                 </View>
                 <View style={{ flex: 1, gap: 1, alignItems: "center" }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Interest</AppText>
-                  <AppText variant="bodySmall" weight="600" color={totalInterest > 0 ? colors.warning : colors.success}>
+                  <AppText variant="bodySmall" weight="600" color={totalInterest > 0 ? colors.warning : colors.success} style={{ fontVariant: ["tabular-nums"] }}>
                     {formatCurrency(totalInterest / 100)}
                   </AppText>
                 </View>
                 <View style={{ flex: 1, gap: 1, alignItems: "flex-end" }}>
                   <AppText variant="caption" color={colors.mutedForeground}>Penalty</AppText>
-                  <AppText variant="bodySmall" weight="600" color={totalPenalty > 0 ? colors.destructive : colors.success}>
+                  <AppText variant="bodySmall" weight="600" color={totalPenalty > 0 ? colors.destructive : colors.success} style={{ fontVariant: ["tabular-nums"] }}>
                     {formatCurrency(totalPenalty / 100)}
                   </AppText>
                 </View>
               </View>
               <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <AppText variant="bodySmall" weight="600">Total outstanding</AppText>
-                <AppText variant="title" style={{ fontSize: 22, lineHeight: 28 }}>
+                <AppText variant="title" style={{ fontSize: 22, lineHeight: 28, fontVariant: ["tabular-nums"] }}>
                   {formatCurrency(totalOutstanding / 100)}
                 </AppText>
               </View>

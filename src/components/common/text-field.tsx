@@ -17,6 +17,7 @@ import {
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 export type TextFieldProps = TextInputProps & {
   label?: string;
@@ -48,6 +49,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
     ref
   ) {
     const { colors, radius, spacing } = useAppTheme();
+    const { isSmall, isLarge } = useScreenSize();
     const [focused, setFocused] = useState(false);
     const [revealed, setRevealed] = useState(false);
 
@@ -57,6 +59,11 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
       : focused
         ? colors.primary
         : colors.input;
+
+    const horizontalPadding = isSmall ? spacing.sm : isLarge ? spacing.lg : spacing.md;
+    const minHeight = multiline ? 112 : isSmall ? 44 : 48;
+    const inputMinHeight = multiline ? 104 : isSmall ? 40 : 44;
+    const iconSize = isSmall ? 16 : 18;
 
     return (
       <View style={[{ gap: 6 }, containerStyle]}>
@@ -73,8 +80,8 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
               backgroundColor: colors.card,
               borderColor,
               borderRadius: radius.md,
-              paddingHorizontal: spacing.md,
-              minHeight: multiline ? 112 : 50,
+              paddingHorizontal: horizontalPadding,
+              minHeight,
               opacity: editable ? 1 : 0.6,
             },
             focused && !error
@@ -86,7 +93,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
         >
           {Icon ? (
             <Icon
-              size={18}
+              size={iconSize}
               color={focused ? colors.primary : colors.mutedForeground}
               strokeWidth={1.9}
             />
@@ -113,7 +120,7 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
               styles.input,
               {
                 color: colors.foreground,
-                minHeight: multiline ? 104 : 46,
+                minHeight: inputMinHeight,
                 paddingVertical: multiline ? spacing.md : 0,
                 textAlignVertical: multiline ? "top" : "center",
               },
@@ -126,12 +133,12 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(
               accessibilityRole="button"
               accessibilityLabel={revealed ? "Hide password" : "Show password"}
               onPress={() => setRevealed((current) => !current)}
-              hitSlop={10}
+              hitSlop={12}
             >
               {revealed ? (
-                <EyeOff size={18} color={colors.mutedForeground} />
+                <EyeOff size={iconSize} color={colors.mutedForeground} />
               ) : (
-                <Eye size={18} color={colors.mutedForeground} />
+                <Eye size={iconSize} color={colors.mutedForeground} />
               )}
             </Pressable>
           ) : (

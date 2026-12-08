@@ -71,7 +71,7 @@ export function BillBreakdownCard({
           <AppText variant="micro" color={colors.mutedForeground}>
             Total due
           </AppText>
-          <AppText variant="title" style={{ fontSize: 26, lineHeight: 32 }}>
+          <AppText variant="title" style={{ fontSize: 26, lineHeight: 32, fontVariant: ["tabular-nums"] }}>
             {formatCurrency(totalDue / 100)}
           </AppText>
         </View>
@@ -79,7 +79,7 @@ export function BillBreakdownCard({
           <AppText variant="micro" color={colors.mutedForeground}>
             Billed amount
           </AppText>
-          <AppText variant="bodySmall" weight="600">
+          <AppText variant="bodySmall" weight="600" style={{ fontVariant: ["tabular-nums"] }}>
             {formatCurrency((bill.principalPaise + bill.interestPaise + bill.penaltyPaise) / 100)}
           </AppText>
         </View>
@@ -92,17 +92,19 @@ export function BillBreakdownCard({
         <View style={styles.breakdownRow}>
           <View style={{ flex: 1, gap: 1 }}>
             <AppText variant="caption" color={colors.mutedForeground}>Principal</AppText>
-            <AppText variant="bodySmall" weight="600">{formatCurrency(principalDue / 100)}</AppText>
+            <AppText variant="bodySmall" weight="600" style={{ fontVariant: ["tabular-nums"] }}>
+              {formatCurrency(principalDue / 100)}
+            </AppText>
           </View>
           <View style={{ flex: 1, gap: 1, alignItems: "center" }}>
             <AppText variant="caption" color={colors.mutedForeground}>Interest</AppText>
-            <AppText variant="bodySmall" weight="600" color={interestDue > 0 ? colors.warning : colors.success}>
+            <AppText variant="bodySmall" weight="600" color={interestDue > 0 ? colors.warning : colors.success} style={{ fontVariant: ["tabular-nums"] }}>
               {formatCurrency(Math.max(0, interestDue) / 100)}
             </AppText>
           </View>
           <View style={{ flex: 1, gap: 1, alignItems: "flex-end" }}>
             <AppText variant="caption" color={colors.mutedForeground}>Penalty</AppText>
-            <AppText variant="bodySmall" weight="600" color={penaltyDue > 0 ? colors.destructive : colors.success}>
+            <AppText variant="bodySmall" weight="600" color={penaltyDue > 0 ? colors.destructive : colors.success} style={{ fontVariant: ["tabular-nums"] }}>
               {formatCurrency(Math.max(0, penaltyDue) / 100)}
             </AppText>
           </View>

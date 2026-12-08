@@ -1,9 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+﻿import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   createMaintenance,
   deleteUser,
+  getAdminCharts,
+  getFinancialSummary,
   getAdminMaintenance,
+  getAdminSummary,
   getUsers,
   updateUserRole,
 } from "@/api/admin";
@@ -14,11 +17,22 @@ export const adminKeys = {
   all: ["admin"] as const,
   users: ["admin", "users"] as const,
   maintenance: ["admin", "maintenance"] as const,
+  financialSummary: ["admin", "financial-summary"] as const,
+  charts: ["admin", "charts"] as const,
+  summary: ["admin", "summary"] as const,
   billing: {
     all: ["admin", "billing"] as const,
     generate: ["admin", "billing", "generate"] as const,
   },
 };
+
+export function useAdminSummary() {
+  return useQuery({
+    queryKey: adminKeys.summary,
+    queryFn: getAdminSummary,
+    staleTime: 60 * 1000,
+  });
+}
 
 export function useAdminUsers(enabled = true) {
   return useQuery({
@@ -33,6 +47,22 @@ export function useAdminMaintenance() {
   return useQuery({
     queryKey: adminKeys.maintenance,
     queryFn: getAdminMaintenance,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useFinancialSummary() {
+  return useQuery({
+    queryKey: adminKeys.financialSummary,
+    queryFn: getFinancialSummary,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useAdminCharts() {
+  return useQuery({
+    queryKey: adminKeys.charts,
+    queryFn: getAdminCharts,
     staleTime: 60 * 1000,
   });
 }

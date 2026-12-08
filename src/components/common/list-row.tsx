@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 type ListRowProps = {
   title: string;
@@ -30,16 +31,21 @@ export function ListRow({
   last = false,
 }: ListRowProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { isSmall, isLarge } = useScreenSize();
 
   const tone = destructive ? "danger" : iconTone;
   const iconPalette = getIconPalette(tone, colors);
+
+  const iconSize = isSmall ? 32 : isLarge ? 44 : 38;
+  const iconIconSize = isSmall ? 16 : isLarge ? 20 : 18;
+  const verticalPadding = isSmall ? spacing.sm : isLarge ? spacing.lg : spacing.md;
 
   const content = (
     <View
       style={[
         styles.container,
         {
-          paddingVertical: spacing.md,
+          paddingVertical: verticalPadding,
           gap: spacing.md,
           borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
           borderBottomColor: colors.border,
@@ -49,15 +55,15 @@ export function ListRow({
       {Icon ? (
         <View
           style={{
-            width: 38,
-            height: 38,
+            width: iconSize,
+            height: iconSize,
             borderRadius: radius.sm,
             backgroundColor: iconPalette.background,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Icon size={18} color={iconPalette.foreground} strokeWidth={1.9} />
+          <Icon size={iconIconSize} color={iconPalette.foreground} strokeWidth={1.9} />
         </View>
       ) : null}
 
@@ -99,6 +105,7 @@ export function ListRow({
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
     >
       {content}

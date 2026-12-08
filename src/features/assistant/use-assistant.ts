@@ -64,6 +64,7 @@ export function useAssistant() {
           toolCalls: response.toolCalls,
           source: response.source,
           confirmation: response.confirmation,
+          report: response.report ?? null,
           payment: response.payment,
         });
 

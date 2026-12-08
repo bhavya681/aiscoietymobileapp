@@ -9,7 +9,7 @@ import type {
 } from "@/types/api";
 
 export async function getFinancialPeriods(params?: {
-  societyId: string;
+  societyId?: string;
   status?: string;
   page?: number;
   limit?: number;
@@ -63,6 +63,46 @@ export async function reviewOverride(input: OverrideReviewInput): Promise<Overri
   );
 
   return response.data.overrideRequest;
+}
+
+export async function unlockFinancialPeriod(input: {
+  societyId: string;
+  periodId: string;
+  action: "lock" | "unlock";
+  reason: string;
+}) {
+  const response = await api.post<ApiEnvelope<{ period: any; message: string }>>(
+    "/platform/financial-periods/override",
+    input
+  );
+  return response.data;
+}
+
+export async function getFinancialPeriodOverrideHistory(params: {
+  societyId: string;
+  periodId?: string;
+}) {
+  const response = await api.get<ApiEnvelope<{ logs: any[]; message: string }>>(
+    "/platform/financial-periods/override",
+    { params }
+  );
+  return response.data;
+}
+
+export async function checkOverride(input: {
+  financialPeriodId: string;
+  operation: string;
+  recordId?: string;
+}) {
+  const response = await api.post<ApiEnvelope<{
+    allowed: boolean;
+    overrideId?: string;
+    expiresAt?: string;
+    remainingUses?: number;
+    reason?: string;
+    message: string;
+  }>>("/platform/financial-periods/override/check", input);
+  return response.data;
 }
 
 export async function getOverrideRequestsForReview(params?: {

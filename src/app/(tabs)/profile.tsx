@@ -1,5 +1,3 @@
-import Constants from "expo-constants";
-import { useRouter } from "expo-router";
 import {
   Building2,
   Info,
@@ -7,11 +5,11 @@ import {
   LogOut,
   Moon,
   Palette,
-  ShieldCheck,
   Sun,
   Trash2,
   UserPen,
 } from "lucide-react-native";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -28,11 +26,12 @@ import { ThemeSwitch } from "@/components/common/theme-switch";
 import { ChangePasswordSheet } from "@/components/profile/change-password-sheet";
 import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { ProfileCard } from "@/components/profile/profile-card";
+import { AdminModeSelector } from "@/components/admin/admin-mode-selector";
 import { APP_NAME } from "@/constants/config";
 import { SOCIETY } from "@/constants/society";
 import { accentOptions } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 import { errorMessage } from "@/utils/errors";
 
@@ -46,6 +45,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { colors, isDark, spacing } = useAppTheme();
   const user = useAuthStore((state) => state.user);
+  const adminMode = useAuthStore((state) => state.adminMode);
+  const setAdminMode = useAuthStore((state) => state.setAdminMode);
   const hydrated = useAuthStore((state) => state.hydrated);
   const signOut = useAuthStore((state) => state.signOut);
   const deleteAccount = useAuthStore((state) => state.deleteAccount);
@@ -66,7 +67,7 @@ export default function ProfileScreen() {
     );
   }
 
-  const version = Constants.expoConfig?.version ?? "1.0.0";
+  const version = "1.0.0";
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -169,7 +170,7 @@ export default function ProfileScreen() {
         <ListRow
           title="Appearance"
           subtitle={`${MODE_LABELS[mode]} · ${
-            accentOptions.find((option) => option.key === accent)?.label ?? "Emerald"
+            accentOptions.find((option) => option.key === accent)?.label ?? "Default"
           } accent`}
           icon={Palette}
           onPress={() => router.push("/appearance")}
@@ -177,16 +178,15 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      {canManageActiveSociety(user) ? (
+      {canManageActiveSociety(user) || isPlatformAdmin(user) ? (
         <>
           <SectionHeader title="Administration" />
-          <Card style={{ paddingVertical: 0 }}>
-            <ListRow
-              title="Admin panel"
-              subtitle="Members, ledger and maintenance"
-              icon={ShieldCheck}
-              onPress={() => router.push("/admin")}
-              last
+          <Card style={{ padding: spacing.md, gap: spacing.md }}>
+            <AdminModeSelector
+              currentMode={adminMode}
+              onChange={setAdminMode}
+              isSocietyAdmin={canManageActiveSociety(user)}
+              isPlatformAdmin={isPlatformAdmin(user)}
             />
           </Card>
         </>

@@ -1,14 +1,20 @@
 import {
   AlertTriangle,
+  Activity,
   BarChart3,
+  Bell,
   Building2,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
+  Clock,
   Grid,
   RefreshCw,
+  RotateCcw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  TrendingUp,
   Users,
   Wallet,
   XCircle,
@@ -40,6 +46,7 @@ import {
   usePlatformAnalytics,
   usePlatformAudit,
   usePlatformDashboard,
+  useFinancialPeriods,
   usePlatformHealth,
   usePlatformInterest,
   usePlatformPayments,
@@ -61,8 +68,10 @@ import type {
 } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import {
+  formatCurrency,
   formatDate,
   formatDateTime,
+  formatMonth,
   paymentMethodLabel,
   titleCase,
 } from "@/utils/format";
@@ -73,7 +82,14 @@ type PlatformTab =
   | "payments"
   | "insights"
   | "users"
-  | "audit";
+  | "audit"
+  | "interest"
+  | "waivers"
+  | "reversals"
+  | "alerts"
+  | "analytics"
+  | "health"
+  | "financial-periods";
 
 const TABS: { key: PlatformTab; label: string; icon: any }[] = [
   { key: "dashboard", label: "Dashboard", icon: Grid },
@@ -82,6 +98,13 @@ const TABS: { key: PlatformTab; label: string; icon: any }[] = [
   { key: "insights", label: "Insights", icon: BarChart3 },
   { key: "users", label: "Users", icon: Users },
   { key: "audit", label: "Audit", icon: ClipboardList },
+  { key: "interest", label: "Interest", icon: TrendingUp },
+  { key: "waivers", label: "Waivers", icon: ShieldAlert },
+  { key: "reversals", label: "Reversals", icon: AlertTriangle },
+  { key: "alerts", label: "Alerts", icon: Bell },
+  { key: "analytics", label: "Analytics", icon: Activity },
+  { key: "health", label: "Health", icon: ShieldCheck },
+  { key: "financial-periods", label: "Periods", icon: Clock },
 ];
 
 export function PlatformAdminScreen() {
@@ -147,6 +170,13 @@ export function PlatformAdminScreen() {
       {tab === "insights" && <InsightsTab />}
       {tab === "users" && <UsersTab />}
       {tab === "audit" && <AuditTab />}
+      {tab === "interest" && <InterestTab />}
+      {tab === "waivers" && <WaiversTab />}
+      {tab === "reversals" && <ReversalsTab />}
+      {tab === "alerts" && <AlertsTab />}
+      {tab === "analytics" && <AnalyticsTab />}
+      {tab === "health" && <HealthTab />}
+      {tab === "financial-periods" && <FinancialPeriodsTab />}
     </ScrollView>
   );
 }
@@ -1112,6 +1142,396 @@ function Stat({ label, value }: { label: string; value: string }) {
       <AppText variant="caption" weight="600" numberOfLines={1}>
         {value}
       </AppText>
+    </View>
+  );
+}
+
+function InterestTab() {
+  const { spacing } = useAppTheme();
+  const interest = usePlatformInterest({ limit: 50 });
+
+  const loading = interest.isLoading && !interest.data;
+  const rows = interest.data?.calculations.list ?? [];
+
+  if (interest.isError && !interest.data) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(interest.error)} onRetry={() => void interest.refetch()} />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {loading ? (
+        <View style={{ gap: spacing.sm }}>
+          <Skeleton height={56} radius={8} />
+          <Skeleton height={32} radius={4} width="40%" />
+          <Skeleton height={32} radius={4} width="30%" />
+        </View>
+      ) : interest.data ? (
+        <>
+          {interest.data.summary && (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Stat label="Generated" value={interest.data.summary.totalInterestGenerated} />
+              <Stat label="Paid" value={interest.data.summary.totalInterestPaid} />
+              <Stat label="Waived" value={interest.data.summary.totalInterestWaived} />
+              <Stat label="Outstanding" value={interest.data.summary.totalInterestOutstanding} />
+            </View>
+          )}
+          <SectionHeader title="Calculations" caption={`${interest.data.calculations.total} total`} />
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState icon={TrendingUp} title="No interest calculations" compact />
+            </Card>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {rows.map((item) => (
+                <Card key={item._id} style={{ gap: spacing.xs }}>
+                  <AppText variant="bodySmall" weight="600">
+                    {item.society.name} · {item.bill.billNumber}
+                  </AppText>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    <Stat label="Interest" value={formatCurrency(Number(item.interestGenerated))} />
+                    <Stat label="Status" value={titleCase(item.status)} />
+                    <Stat label="Period" value={formatMonth(item.periodStart)} />
+                  </View>
+                </Card>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function WaiversTab() {
+  const { spacing } = useAppTheme();
+  const waivers = usePlatformWaivers({ limit: 50 });
+
+  const loading = waivers.isLoading && !waivers.data;
+  const rows = waivers.data?.waivers.list ?? [];
+
+  if (waivers.isError && !waivers.data) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(waivers.error)} onRetry={() => void waivers.refetch()} />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {loading ? (
+        <View style={{ gap: spacing.sm }}>
+          <Skeleton height={56} radius={8} />
+          <Skeleton height={32} radius={4} width="40%" />
+        </View>
+      ) : waivers.data ? (
+        <>
+          {waivers.data.summary && (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Stat label="Total waivers" value={String(waivers.data.summary.totalWaivers)} />
+              <Stat label="Total waived" value={waivers.data.summary.totalWaivedAmount} />
+            </View>
+          )}
+          <SectionHeader title="Waiver requests" caption={`${waivers.data.waivers.total} total`} />
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState icon={ShieldAlert} title="No waivers" compact />
+            </Card>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {rows.map((item) => (
+                <Card key={item._id} style={{ gap: spacing.xs }}>
+                  <AppText variant="bodySmall" weight="600">
+                    {item.user.name} · {item.society.name}
+                  </AppText>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    <Stat label="Amount" value={formatCurrency(Number(item.amount))} />
+                    <Stat label="Reason" value={item.reason} />
+                    <Stat label="Requested" value={formatMonth(item.createdAt)} />
+                  </View>
+                </Card>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function ReversalsTab() {
+  const { spacing } = useAppTheme();
+  const reversals = usePlatformReversals({ limit: 50 });
+
+  const loading = reversals.isLoading && !reversals.data;
+  const rows = reversals.data?.reversals.list ?? [];
+
+  if (reversals.isError && !reversals.data) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(reversals.error)} onRetry={() => void reversals.refetch()} />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {loading ? (
+        <View style={{ gap: spacing.sm }}>
+          <Skeleton height={56} radius={8} />
+          <Skeleton height={32} radius={4} width="40%" />
+        </View>
+      ) : reversals.data ? (
+        <>
+          <SectionHeader title="Payment reversals" caption={`${reversals.data.reversals.total} total`} />
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState icon={RotateCcw} title="No reversals" compact />
+            </Card>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {rows.map((item) => (
+                <Card key={item._id} style={{ gap: spacing.xs }}>
+                  <AppText variant="bodySmall" weight="600">
+                    {item.user.name} · {item.society.name}
+                  </AppText>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    <Stat label="Total" value={formatCurrency(Number(item.allocation.total))} />
+                    <Stat label="Reason" value={item.reversalReason} />
+                    <Stat label="Status" value={item.reversedAt ? "Completed" : "Pending"} />
+                  </View>
+                </Card>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function AlertsTab() {
+  const { colors, spacing } = useAppTheme();
+  const alerts = usePlatformAlerts({ limit: 50 });
+
+  const loading = alerts.isLoading && !alerts.data;
+  const rows = alerts.data?.alerts.list ?? [];
+
+  if (alerts.isError && !alerts.data) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(alerts.error)} onRetry={() => void alerts.refetch()} />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {loading ? (
+        <View style={{ gap: spacing.sm }}>
+          <Skeleton height={56} radius={8} />
+          <Skeleton height={32} radius={4} width="40%" />
+        </View>
+      ) : alerts.data ? (
+        <>
+          {alerts.data.summary && (
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Stat label="Critical" value={String(alerts.data.summary.critical)} />
+              <Stat label="Warning" value={String(alerts.data.summary.warning)} />
+              <Stat label="Info" value={String(alerts.data.summary.info)} />
+            </View>
+          )}
+          <SectionHeader title="Alerts" caption={`${alerts.data.alerts.total} total`} />
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState icon={Bell} title="No alerts" compact />
+            </Card>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {rows.map((alert) => (
+                <Card key={alert.id} style={{ gap: spacing.xs }}>
+                  <AppText variant="bodySmall" weight="600">
+                    {alert.title}
+                  </AppText>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    <Stat label="Severity" value={titleCase(alert.severity)} />
+                    <Stat label="Category" value={alert.category} />
+                    <Stat label="Time" value={formatDateTime(alert.createdAt)} />
+                  </View>
+                  <AppText variant="caption" color={colors.mutedForeground}>
+                    {alert.description}
+                  </AppText>
+                </Card>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function AnalyticsTab() {
+  const { spacing } = useAppTheme();
+  const analytics = usePlatformAnalytics();
+
+  if (analytics.isLoading && !analytics.data) {
+    return <View style={{ gap: spacing.sm }}><Skeleton height={112} radius={14} style={{ flex: 1 }} /><Skeleton height={112} radius={14} style={{ flex: 1 }} /></View>;
+  }
+
+  if (analytics.isError) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(analytics.error)} onRetry={() => void analytics.refetch()} />
+      </Card>
+    );
+  }
+
+  const data = analytics.data;
+  if (!data) return null;
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <Stat label="Billed" value={data.collectionEfficiency.totalBilled} />
+        <Stat label="Collected" value={data.collectionEfficiency.totalCollected} />
+        <Stat label="Outstanding" value={data.collectionEfficiency.totalOutstanding} />
+        <Stat label="Rate" value={data.collectionEfficiency.collectionRate} />
+      </View>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <Stat label="Success rate" value={data.paymentSuccessRate.successRate} />
+        <Stat label="Overdue" value={data.overdueRatio.overduePercentage} />
+        <Stat label="Overdue bills" value={String(data.overdueRatio.overdueCount)} />
+      </View>
+      <SectionHeader title="Society comparison" caption={`${data.societyComparison.length}`} />
+      {data.societyComparison.length === 0 ? (
+        <Card>
+          <EmptyState icon={Building2} title="No society data" compact />
+        </Card>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          {data.societyComparison.map((society) => (
+            <Card key={society._id} style={{ gap: spacing.xs }}>
+              <AppText variant="bodySmall" weight="600">
+                {society.name}
+              </AppText>
+              <View style={{ flexDirection: "row", gap: spacing.md }}>
+                <Stat label="Members" value={String(society.memberCount)} />
+                <Stat label="Bills" value={String(society.billCount)} />
+                <Stat label="Collected" value={society.collected} />
+                <Stat label="Outstanding" value={society.outstanding} />
+              </View>
+            </Card>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function HealthTab() {
+  const { colors, spacing } = useAppTheme();
+  const health = usePlatformHealth();
+
+  if (health.isLoading && !health.data) {
+    return <Skeleton height={100} radius={14} style={{ flex: 1 }} />;
+  }
+
+  if (health.isError) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(health.error)} onRetry={() => void health.refetch()} />
+      </Card>
+    );
+  }
+
+  if (!health.data) return null;
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="System status" />
+        <AppText variant="bodySmall" weight="600">
+          Overall: {titleCase(health.data.status)}
+        </AppText>
+        <AppText variant="caption" color={colors.mutedForeground}>
+          {formatDateTime(health.data.timestamp)}
+        </AppText>
+      </View>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="Database" />
+        <StatLine label="Status" value={health.data.checks.database.status} />
+        <StatLine label="Latency" value={health.data.checks.database.latency} />
+      </View>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="Memory" />
+        <StatLine label="Used" value={`${health.data.checks.memory.used} MB`} />
+        <StatLine label="Total" value={`${health.data.checks.memory.total} MB`} />
+      </View>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="Uptime" />
+        <StatLine label="Duration" value={health.data.checks.uptime.human} />
+      </View>
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="Node" />
+        <StatLine label="Version" value={health.data.checks.node.version} />
+        <StatLine label="Platform" value={`${health.data.checks.node.platform} · ${health.data.checks.node.arch}`} />
+      </View>
+    </View>
+  );
+}
+
+function FinancialPeriodsTab() {
+  const { spacing } = useAppTheme();
+  const periods = useFinancialPeriods({ limit: 50 });
+
+  const loading = periods.isLoading && !periods.data;
+  const rows = periods.data?.periods ?? [];
+
+  if (periods.isError && !periods.data) {
+    return (
+      <Card>
+        <ErrorState message={errorMessage(periods.error)} onRetry={() => void periods.refetch()} />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: spacing.lg }}>
+      {loading ? (
+        <View style={{ gap: spacing.sm }}>
+          <Skeleton height={56} radius={8} />
+          <Skeleton height={32} radius={4} width="40%" />
+        </View>
+      ) : periods.data ? (
+        <>
+          <SectionHeader title="Financial periods" caption={`${periods.data.total} total`} />
+          {rows.length === 0 ? (
+            <Card>
+              <EmptyState icon={Clock} title="No financial periods" compact />
+            </Card>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {rows.map((period) => (
+                <Card key={period._id} style={{ gap: spacing.xs }}>
+                  <AppText variant="bodySmall" weight="600">
+                    {period.financialYear} · M{period.month}
+                  </AppText>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    <Stat label="Status" value={titleCase(period.status)} />
+                    <Stat label="Period" value={`${formatMonth(period.periodStart)} · ${formatMonth(period.periodEnd)}`} />
+                    {period.lockedAt ? <Stat label="Locked" value={formatMonth(period.lockedAt)} /> : null}
+                  </View>
+                </Card>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
     </View>
   );
 }

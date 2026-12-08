@@ -14,6 +14,7 @@ import { AppText } from "@/components/common/app-text";
 import { AlertBanner } from "@/components/common/alert-banner";
 import { ConfirmationCard } from "@/components/assistant/confirmation-card";
 import { OpenUIRenderer } from "@/components/assistant/openui";
+import { ReportCard } from "@/components/assistant/report-card";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type { AssistantMessage } from "@/store/assistant-store";
 import type { ChatConfirmation } from "@/types/api";
@@ -120,6 +121,8 @@ export function MessageBubble({
             onCancel={() => onCancelConfirmation(message.id)}
           />
         ) : null}
+
+        {message.report ? <ReportCard report={message.report} /> : null}
 
         {!message.isError ? (
           <Pressable

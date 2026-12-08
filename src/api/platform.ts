@@ -198,6 +198,19 @@ export async function getPlatformAlerts(params?: {
   return response.data;
 }
 
+export async function getPlatformSocietyFinancials(id: string): Promise<{
+  society: { _id: string; name: string; slug: string };
+  periods: any[];
+  overrideRequests: any[];
+}> {
+  const response = await api.get<ApiEnvelope<{
+    society: { _id: string; name: string; slug: string };
+    periods: any[];
+    overrideRequests: any[];
+  }>>(`/platform/societies/${id}/financials`);
+  return response.data;
+}
+
 export async function getPlatformHealth(): Promise<PlatformHealth> {
   const response = await api.get<ApiEnvelope<PlatformHealth>>(
     "/platform/health"

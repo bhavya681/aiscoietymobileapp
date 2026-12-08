@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  getFinancialPeriods,
+  getOverrideRequests,
+  lockExpiredFinancialPeriods,
+  requestOverride,
+  reviewOverride,
+} from "@/api/financial-periods";
+import {
   getPlatformAlerts,
   getPlatformAnalytics,
   getPlatformAudit,
@@ -16,6 +23,13 @@ import {
   setPlatformAdmin,
   verifyPlatformPayment,
 } from "@/api/platform";
+import type {
+  FinancialPeriodsResponse,
+  OverrideRequest,
+  OverrideRequestInput,
+  OverrideReviewInput,
+  OverrideRequestsResponse,
+} from "@/types/api";
 
 export const platformKeys = {
   all: ["platform"] as const,
@@ -31,6 +45,8 @@ export const platformKeys = {
   waivers: (params?: unknown) => ["platform", "waivers", params] as const,
   reversals: (params?: unknown) => ["platform", "reversals", params] as const,
   health: ["platform", "health"] as const,
+  financialPeriods: (params?: unknown) => ["platform", "financial-periods", params] as const,
+  overrideRequests: (params?: unknown) => ["platform", "override-requests", params] as const,
 };
 
 export function usePlatformDashboard(enabled = true) {
@@ -225,6 +241,63 @@ export function useSetPlatformAdmin() {
       platformAdmin: boolean;
       reason: string;
     }) => setPlatformAdmin(id, platformAdmin, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformKeys.all });
+    },
+  });
+}
+
+export function useFinancialPeriods(
+  params?: { societyId?: string; status?: string; page?: number; limit?: number },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: platformKeys.financialPeriods(params),
+    queryFn: () => getFinancialPeriods(params),
+    staleTime: 60 * 1000,
+    enabled,
+  });
+}
+
+export function useLockFinancialPeriods() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => lockExpiredFinancialPeriods(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformKeys.all });
+    },
+  });
+}
+
+export function useOverrideRequests(
+  params?: { status?: string; page?: number; limit?: number },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: platformKeys.overrideRequests(params),
+    queryFn: () => getOverrideRequests(params),
+    staleTime: 60 * 1000,
+    enabled,
+  });
+}
+
+export function useRequestOverride() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: OverrideRequestInput) => requestOverride(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformKeys.all });
+    },
+  });
+}
+
+export function useReviewOverride() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: OverrideReviewInput) => reviewOverride(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: platformKeys.all });
     },

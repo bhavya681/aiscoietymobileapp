@@ -63,8 +63,8 @@ export default function AssistantScreen() {
   const quickPrompts = adminMode === "platform"
     ? QUICK_PROMPTS_PLATFORM_ADMIN
     : adminMode === "society"
-    ? QUICK_PROMPTS_SOCIETY_ADMIN
-    : QUICK_PROMPTS;
+      ? QUICK_PROMPTS_SOCIETY_ADMIN
+      : QUICK_PROMPTS;
 
   const capabilities = adminMode === "platform"
     ? [
@@ -73,28 +73,28 @@ export default function AssistantScreen() {
         { icon: ShieldAlert, text: "Platform admin tools and settings" },
       ]
     : adminMode === "society"
-    ? [
-        { icon: Users, text: "Society member management" },
-        { icon: Wallet, text: "Bulk billing and collection reports" },
-        { icon: BookOpen, text: "Financial period and policy config" },
-      ]
-    : [
-        { icon: TrendingUp, text: "Live balance and upcoming due dates" },
-        { icon: CheckCircle2, text: "Payment history with invoice details" },
-        { icon: BookOpen, text: "Society policies, timings and late fees" },
-      ];
+      ? [
+          { icon: Users, text: "Society member management" },
+          { icon: Wallet, text: "Bulk billing and collection reports" },
+          { icon: BookOpen, text: "Financial period and policy config" },
+        ]
+      : [
+          { icon: TrendingUp, text: "Live balance and upcoming due dates" },
+          { icon: CheckCircle2, text: "Payment history with invoice details" },
+          { icon: BookOpen, text: "Society policies, timings and late fees" },
+        ];
 
   const emptyTitle = adminMode === "platform"
     ? "Platform administration"
     : adminMode === "society"
-    ? "Society management"
-    : "Ask about your account";
+      ? "Society management"
+      : "Ask about your account";
 
   const emptyDescription = adminMode === "platform"
     ? "Manage societies, view analytics, and oversee platform operations."
     : adminMode === "society"
-    ? "Manage members, generate bills, configure policies, and view reports."
-    : "Get clear answers about pending dues, invoices, receipts and society policies. Every answer is grounded in your records.";
+      ? "Manage members, generate bills, configure policies, and view reports."
+      : "Get clear answers about pending dues, invoices, receipts and society policies. Every answer is grounded in your records.";
 
   useEffect(() => {
     if (!hasConversation && !pending) {
@@ -140,6 +140,8 @@ export default function AssistantScreen() {
       </Screen>
     );
   }
+
+  const s = styles(colors, radius, spacing);
 
   return (
     <Screen edges={["top"]}>
@@ -220,31 +222,24 @@ export default function AssistantScreen() {
           ) : null}
 
           {!hasConversation ? (
-            <View style={{ gap: spacing.lg }}>
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.border,
-                  borderRadius: radius.xl,
-                  padding: spacing.xl,
-                  gap: spacing.md,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <BrandMark size={44} />
-                  <View style={{ flex: 1, gap: 2 }}>
+            <View style={s.emptyContainer}>
+              <View style={s.emptyCard}>
+                <View style={s.emptyHeader}>
+                  <View style={s.emptyAvatar}>
+                    <BrandMark size={36} />
+                  </View>
+                  <View style={s.emptyTitleWrapper}>
                     <AppText
                       variant="micro"
                       color={colors.mutedForeground}
                       style={{ letterSpacing: 0.7, textTransform: "uppercase" }}
                     >
-                      {adminMode === "platform" ? "Platform" : adminMode === "society" ? "Society" : "Society"} help
+                      {adminMode === "platform" ? "Platform" : adminMode === "society" ? "Society" : "Society"} Assistant
                     </AppText>
                     <AppText
                       style={{
-                        fontSize: 21,
-                        lineHeight: 27,
+                        fontSize: 22,
+                        lineHeight: 28,
                         fontWeight: "700",
                         letterSpacing: -0.6,
                         color: colors.foreground,
@@ -258,27 +253,22 @@ export default function AssistantScreen() {
                 <AppText
                   variant="bodySmall"
                   color={colors.mutedForeground}
-                  style={{ lineHeight: 20 }}
+                  style={{ lineHeight: 22, marginTop: spacing.sm }}
                 >
                   {emptyDescription}
                 </AppText>
 
-                <View
-                  style={{
-                    height: StyleSheet.hairlineWidth,
-                    backgroundColor: colors.border,
-                  }}
-                />
+                <View style={s.divider} />
 
-                <View style={{ gap: 10 }}>
+                <View style={s.capabilitiesList}>
                   {capabilities.map((cap, index) => (
                     <Capability key={index} icon={cap.icon} text={cap.text} />
                   ))}
                 </View>
               </View>
 
-              <View style={{ gap: spacing.sm }}>
-                <AppText variant="label" color={colors.mutedForeground}>
+              <View style={s.suggestionsSection}>
+                <AppText variant="label" color={colors.mutedForeground} style={s.sectionLabel}>
                   Try asking
                 </AppText>
                 <SuggestionChips
@@ -294,7 +284,7 @@ export default function AssistantScreen() {
                 variant="micro"
                 color={colors.mutedForeground}
                 align="center"
-                style={{ lineHeight: 17, paddingHorizontal: spacing.lg }}
+                style={{ lineHeight: 17, paddingHorizontal: spacing.lg, marginTop: spacing.md }}
               >
                 The assistant can prepare a payment, but nothing is recorded until
                 you confirm. It never moves money on its own.
@@ -362,3 +352,52 @@ function Capability({
     </View>
   );
 }
+
+const styles = (colors: any, radius: any, spacing: any) =>
+  StyleSheet.create({
+    emptyContainer: {
+      gap: spacing.lg,
+      paddingBottom: spacing.xl,
+    },
+    emptyCard: {
+      backgroundColor: colors.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      borderRadius: radius.xl + 4,
+      padding: spacing.xl + 4,
+      gap: spacing.md,
+    },
+    emptyHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+    },
+    emptyAvatar: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    emptyTitleWrapper: {
+      flex: 1,
+      gap: 2,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+      marginVertical: spacing.xs,
+    },
+    capabilitiesList: {
+      gap: 10,
+      marginTop: spacing.xs,
+    },
+    suggestionsSection: {
+      gap: spacing.sm,
+      paddingHorizontal: spacing.xs,
+    },
+    sectionLabel: {
+      marginBottom: spacing.xs,
+    },
+  });

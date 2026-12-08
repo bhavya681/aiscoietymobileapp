@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 type SheetProps = {
   visible: boolean;
@@ -35,19 +36,28 @@ export function Sheet({
   maxHeight = "88%",
 }: SheetProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { isSmall, isLarge } = useScreenSize();
   const insets = useSafeAreaInsets();
 
   const body = scrollable ? (
     <ScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm }}
+      contentContainerStyle={{ 
+        gap: spacing.lg, 
+        paddingBottom: spacing.sm 
+      }}
     >
       {children}
     </ScrollView>
   ) : (
     <View style={{ gap: spacing.lg }}>{children}</View>
   );
+
+  const horizontalPadding = isSmall ? spacing.lg : isLarge ? spacing.xl * 1.5 : spacing.xl;
+  const borderRadius = isSmall ? radius.lg : radius.xl;
+  const handleWidth = isSmall ? 32 : 38;
+  const closeButtonSize = isSmall ? 30 : 34;
 
   return (
     <Modal
@@ -65,7 +75,10 @@ export function Sheet({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"
-          style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+          style={[
+            styles.backdrop, 
+            { backgroundColor: colors.overlay }
+          ]}
           onPress={onClose}
         />
 
@@ -75,10 +88,10 @@ export function Sheet({
             {
               backgroundColor: colors.background,
               borderColor: colors.border,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
+              borderTopLeftRadius: borderRadius,
+              borderTopRightRadius: borderRadius,
               maxHeight,
-              paddingHorizontal: spacing.xl,
+              paddingHorizontal: horizontalPadding,
               paddingBottom: Math.max(insets.bottom, spacing.lg),
               paddingTop: spacing.sm,
             },
@@ -87,7 +100,7 @@ export function Sheet({
           <View
             style={{
               alignSelf: "center",
-              width: 38,
+              width: handleWidth,
               height: 4,
               borderRadius: 2,
               backgroundColor: colors.borderStrong,
@@ -100,7 +113,7 @@ export function Sheet({
               <View style={{ flex: 1, gap: 3 }}>
                 <AppText variant="heading">{title}</AppText>
                 {description ? (
-                  <AppText variant="caption" color={colors.mutedForeground}>
+                  <AppText variant="bodySmall" color={colors.mutedForeground}>
                     {description}
                   </AppText>
                 ) : null}
@@ -109,10 +122,12 @@ export function Sheet({
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 onPress={onClose}
-                hitSlop={10}
+                hitSlop={12}
                 style={({ pressed }) => [
                   styles.close,
                   {
+                    width: closeButtonSize,
+                    height: closeButtonSize,
                     backgroundColor: colors.muted,
                     borderRadius: radius.pill,
                     opacity: pressed ? 0.6 : 1,
@@ -150,8 +165,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   close: {
-    width: 34,
-    height: 34,
     alignItems: "center",
     justifyContent: "center",
   },

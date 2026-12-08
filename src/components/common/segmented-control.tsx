@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "rea
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 type Option<T extends string> = {
   key: T;
@@ -23,6 +24,11 @@ export function SegmentedControl<T extends string>({
   style,
 }: SegmentedControlProps<T>) {
   const { colors, radius, spacing } = useAppTheme();
+  const { isSmall } = useScreenSize();
+
+  const padding = isSmall ? 3 : 4;
+  const itemPaddingV = isSmall ? spacing.xs : spacing.sm;
+  const itemPaddingH = isSmall ? spacing.sm : spacing.md;
 
   return (
     <View
@@ -31,7 +37,7 @@ export function SegmentedControl<T extends string>({
         {
           backgroundColor: colors.muted,
           borderRadius: radius.md,
-          padding: 4,
+          padding,
         },
         style,
       ]}
@@ -52,13 +58,15 @@ export function SegmentedControl<T extends string>({
               void Haptics.selectionAsync().catch(() => undefined);
               onChange(option.key);
             }}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
             style={[
               styles.item,
               {
                 backgroundColor: active ? colors.card : "transparent",
                 borderRadius: radius.sm,
-                paddingVertical: spacing.sm,
-                borderWidth: StyleSheet.hairlineWidth,
+                paddingVertical: itemPaddingV,
+                paddingHorizontal: itemPaddingH,
+                borderWidth: active ? StyleSheet.hairlineWidth : 0,
                 borderColor: active ? colors.border : "transparent",
               },
             ]}

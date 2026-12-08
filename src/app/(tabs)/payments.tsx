@@ -49,7 +49,7 @@ function isWithin(record: MaintenanceRecord, filter: FilterKey): boolean {
 
 export default function PaymentsScreen() {
   const router = useRouter();
-  const { colors, spacing } = useAppTheme();
+  const { colors, spacing, radius } = useAppTheme();
   const [filter, setFilter] = useState<FilterKey>("all");
 
   const paymentQuery = usePaymentHistory();
@@ -136,7 +136,7 @@ export default function PaymentsScreen() {
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 10,
+                  borderRadius: radius.sm,
                   backgroundColor: colors.warningSoft,
                   alignItems: "center",
                   justifyContent: "center",
@@ -176,7 +176,7 @@ export default function PaymentsScreen() {
             <AppText variant="label" color={colors.mutedForeground}>
               {filtered.length} {filtered.length === 1 ? "receipt" : "receipts"}
             </AppText>
-            <AppText variant="label" weight="600">
+            <AppText variant="label" weight="600" style={{ fontVariant: ["tabular-nums"] }}>
               {formatCurrency(
                 filtered.reduce((total, record) => total + record.monthlyAmount, 0)
               )}
@@ -220,8 +220,8 @@ export default function PaymentsScreen() {
                   <View
                     style={{
                       backgroundColor: colors.card,
-                      borderRadius: 14,
-                      borderWidth: 1,
+                      borderRadius: radius.lg,
+                      borderWidth: 0.5,
                       borderColor: colors.border,
                       paddingHorizontal: spacing.lg,
                     }}

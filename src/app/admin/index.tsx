@@ -1,13 +1,22 @@
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import {
+  Activity,
+  AlertTriangle,
+  BarChart2,
   Building2,
   FileText,
   Grid,
+  HeartPulse,
+  History,
   Home,
   LayoutDashboard,
+  ReceiptText,
+  RotateCcw,
   Search,
   ShieldAlert,
+  Trash2,
+  TrendingUp,
   User,
   Users,
   Wallet,
@@ -18,19 +27,26 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
+  TouchableOpacity,
   View,
   type ListRenderItem,
 } from "react-native";
 
 import { AdminMaintenanceRow } from "@/components/admin/admin-maintenance-row";
-import { AdminModeSwitch } from "@/components/admin/admin-mode-switch";
+import { AdminModeSelector } from "@/components/admin/admin-mode-selector";
 import { BulkBillingScreen } from "@/components/admin/bulk-billing-screen";
 import { FinancialPeriodScreen } from "@/components/admin/financial-period-screen";
 import { FinancialReportsScreen } from "@/components/admin/financial-reports-screen";
-import { InterestPenaltyConfigScreen } from "@/components/admin/interest-penalty-config-screen";
+import { InterestManagementScreen } from "@/components/admin/interest-management-screen";
+import { PenaltyManagementScreen } from "@/components/admin/penalty-management-screen";
 import { PlatformAdminScreen } from "@/components/admin/platform-admin-screen";
 import { ResidentRow } from "@/components/admin/resident-row";
+import { SocietyAuditScreen } from "@/components/admin/society-audit-screen";
+import { SocietyBillsScreen } from "@/components/admin/society-bills-screen";
+import { SocietyChartsScreen } from "@/components/admin/society-charts-screen";
+import { SocietyOverviewScreen } from "@/components/admin/society-overview-screen";
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
 import { Card } from "@/components/common/card";
@@ -64,9 +80,10 @@ import {
   formatMonth,
   maintenanceStatusMeta,
 } from "@/utils/format";
+import { useEffect } from "react";
 
-type SocietyTabKey = "ledger" | "residents" | "bulk" | "interestPenalty" | "reports" | "financialPeriods";
-type PlatformTabKey = "dashboard" | "societies" | "payments" | "analytics" | "settings";
+type SocietyTabKey = "overview" | "ledger" | "bills" | "residents" | "bulk" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts";
+type PlatformTabKey = "dashboard" | "societies" | "payments" | "interest" | "waivers" | "reversals" | "auditLogs" | "activity" | "alerts" | "analytics" | "users" | "health" | "settings";
 type TabKey = SocietyTabKey | PlatformTabKey;
 type AdminMode = "resident" | "society" | "platform";
 type StatusFilter = "all" | "open" | "paid";
@@ -75,19 +92,32 @@ type Row =
   | { kind: "user"; user: AdminUser };
 
 const SOCIETY_TABS: { key: SocietyTabKey; label: string }[] = [
-  { key: "ledger", label: "Ledger" },
+  { key: "overview", label: "Overview" },
+  { key: "ledger", label: "Maintenance" },
+  { key: "bills", label: "Bills" },
   { key: "residents", label: "Members" },
   { key: "bulk", label: "Bulk Billing" },
-  { key: "interestPenalty", label: "Interest & Penalty" },
+  { key: "interest", label: "Interest" },
+  { key: "penalty", label: "Penalty" },
   { key: "reports", label: "Reports" },
   { key: "financialPeriods", label: "Periods" },
+  { key: "audit", label: "Audit & Notifications" },
+  { key: "charts", label: "Charts" },
 ];
 
 const PLATFORM_TABS: { key: PlatformTabKey; label: string; icon: any }[] = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "societies", label: "Societies", icon: Building2 },
   { key: "payments", label: "Payments", icon: Wallet },
-  { key: "analytics", label: "Analytics", icon: Grid },
+  { key: "interest", label: "Interest", icon: TrendingUp },
+  { key: "waivers", label: "Waivers", icon: ShieldAlert },
+  { key: "reversals", label: "Reversals", icon: RotateCcw },
+  { key: "auditLogs", label: "Audit Logs", icon: History },
+  { key: "activity", label: "Activity", icon: Activity },
+  { key: "alerts", label: "Alerts", icon: AlertTriangle },
+  { key: "analytics", label: "Analytics", icon: BarChart2 },
+  { key: "users", label: "Users", icon: Users },
+  { key: "health", label: "Health", icon: HeartPulse },
   { key: "settings", label: "Settings", icon: ShieldAlert },
 ];
 
@@ -119,32 +149,41 @@ export default function AdminScreen() {
   const platformAdmin = isPlatformAdmin(me);
   const myRole = me?.activeSociety?.role;
 
+  // Auto-correct adminMode if it becomes invalid for current permissions
+  useEffect(() => {
+    if (adminMode === "society" && !canManage && !platformAdmin) {
+      setAdminMode("resident");
+    } else if (adminMode === "society" && !canManage && platformAdmin) {
+      setAdminMode("platform");
+    } else if (adminMode === "platform" && !platformAdmin) {
+      setAdminMode(canManage ? "society" : "resident");
+    }
+  }, [adminMode, canManage, platformAdmin, setAdminMode]);
+
   const usersQuery = useAdminUsers(canManage);
   const maintenanceQuery = useAdminMaintenance();
   const createMutation = useCreateMaintenance();
   const roleMutation = useUpdateUserRole();
   const deleteMutation = useDeleteUser();
 
-  const [tab, setTab] = useState<TabKey>("ledger");
+  const [tab, setTab] = useState<TabKey>("overview");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [raising, setRaising] = useState(false);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const societyTabs = platformAdmin
-    ? SOCIETY_TABS
-    : SOCIETY_TABS.filter((item) => item.key !== "financialPeriods");
+  const societyTabs = SOCIETY_TABS;
   
   let currentTabs: { key: TabKey; label: string; icon?: any }[];
   let defaultTab: TabKey;
   
   if (adminMode === "resident") {
     currentTabs = [];
-    defaultTab = "ledger";
+    defaultTab = "overview";
   } else if (adminMode === "society") {
     currentTabs = societyTabs;
-    defaultTab = "ledger";
+    defaultTab = "overview";
   } else {
     currentTabs = PLATFORM_TABS;
     defaultTab = "dashboard";
@@ -304,30 +343,103 @@ export default function AdminScreen() {
     return (
       <Screen>
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
-          <AdminModeSwitch
+          <AdminModeSelector
             currentMode={adminMode}
             onChange={setAdminMode}
             isSocietyAdmin={canManage}
             isPlatformAdmin={platformAdmin}
           />
         </View>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.lg }}>
-          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
-            <Home size={36} color={colors.primary} />
-          </View>
-          <View style={{ gap: spacing.sm, alignItems: "center" }}>
-            <AppText variant="title" weight="700" align="center">
-              My Account
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: spacing.xl,
+            paddingVertical: spacing.lg,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.accountCard}>
+            <View style={styles.accountHeader}>
+              <View style={styles.avatarWrapper}>
+                <Home size={32} color={colors.primary} />
+              </View>
+              <View style={styles.accountInfo}>
+                <AppText variant="title" weight="700" align="center">
+                  My Account
+                </AppText>
+                <AppText variant="body" color={colors.mutedForeground} align="center">
+                  You&apos;re viewing your personal account
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.quickActions}>
+              <QuickAction
+                icon={Wallet}
+                iconColor={colors.primary}
+                iconBg={colors.primarySoft}
+                title="View Bills"
+                subtitle="Check pending & paid bills"
+                onPress={() => router.push("/(tabs)/maintenance")}
+              />
+              <QuickAction
+                icon={FileText}
+                iconColor={colors.success}
+                iconBg={colors.successSoft}
+                title="Payment History"
+                subtitle="View all past transactions"
+                onPress={() => router.push("/(tabs)/payments")}
+              />
+              <QuickAction
+                icon={ReceiptText}
+                iconColor={colors.warning}
+                iconBg={colors.warningSoft}
+                title="Invoices"
+                subtitle="Download PDF receipts"
+                onPress={() => router.push("/(tabs)/maintenance")}
+              />
+            </View>
+
+            {me?.activeSociety && (
+              <View style={styles.societyInfo}>
+                <View style={styles.infoRow}>
+                  <View style={styles.infoItem}>
+                    <AppText variant="micro" color={colors.mutedForeground} weight="600">
+                      Society
+                    </AppText>
+                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>
+                      {me.activeSociety.name}
+                    </AppText>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <AppText variant="micro" color={colors.mutedForeground} weight="600">
+                      Your Role
+                    </AppText>
+                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>
+                      {me.activeSociety.role === "owner" ? "Owner" : me.activeSociety.role === "admin" ? "Admin" : "Resident"}
+                    </AppText>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <AppText variant="micro" color={colors.mutedForeground} weight="600">
+                      Flat
+                    </AppText>
+                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>
+                      {me.activeSociety?.flat || "Not assigned"}
+                    </AppText>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            <AppText variant="micro" color={colors.mutedForeground} align="center" style={{ marginTop: spacing.lg }}>
+              Switch modes above to access admin features
             </AppText>
-            <AppText variant="body" color={colors.mutedForeground} align="center">
-              You&apos;re viewing your personal account. Switch to Society Admin or Platform Admin to manage.
-            </AppText>
           </View>
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            <Button label="View Bills" icon={Wallet} onPress={() => router.push("/(tabs)/maintenance")} />
-            <Button label="Payment History" icon={FileText} variant="outline" onPress={() => router.push("/(tabs)/payments")} />
-          </View>
-        </View>
+        </ScrollView>
       </Screen>
     );
   }
@@ -337,7 +449,7 @@ export default function AdminScreen() {
     return (
       <Screen>
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
-          <AdminModeSwitch
+          <AdminModeSelector
             currentMode={adminMode}
             onChange={setAdminMode}
             isSocietyAdmin={canManage}
@@ -352,11 +464,11 @@ export default function AdminScreen() {
   if (!canManage) {
     return (
       <Screen>
-        <ScreenHeader padded showBack title="Admin" subtitle="Society operations" />
+        <ScreenHeader padded showBack title="Admin" subtitle="Society operations" onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
         {platformAdmin ? (
           <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}>
-            <AdminModeSwitch
-              currentMode="society"
+            <AdminModeSelector
+              currentMode={adminMode}
               onChange={setAdminMode}
               isSocietyAdmin={canManage}
               isPlatformAdmin={platformAdmin}
@@ -413,23 +525,32 @@ export default function AdminScreen() {
   if (tab === "bulk") {
     return (
       <Screen>
-        <BulkBillingScreen onBack={() => router.back()} />
+        <BulkBillingScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
       </Screen>
     );
   }
 
-  if (tab === "interestPenalty") {
+    if (tab === "interest") {
     return (
       <Screen>
-        <InterestPenaltyConfigScreen onBack={() => router.back()} />
+        <InterestManagementScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
       </Screen>
     );
   }
+
+  if (tab === "penalty") {
+    return (
+      <Screen>
+        <PenaltyManagementScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+      </Screen>
+    );
+  }
+
 
   if (tab === "reports") {
     return (
       <Screen>
-        <FinancialReportsScreen onBack={() => router.back()} />
+        <FinancialReportsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
       </Screen>
     );
   }
@@ -437,7 +558,39 @@ export default function AdminScreen() {
   if (tab === "financialPeriods") {
     return (
       <Screen>
-        <FinancialPeriodScreen onBack={() => router.back()} />
+        <FinancialPeriodScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "overview") {
+    return (
+      <Screen>
+        <SocietyOverviewScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "bills") {
+    return (
+      <Screen>
+        <SocietyBillsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "audit") {
+    return (
+      <Screen>
+        <SocietyAuditScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "charts") {
+    return (
+      <Screen>
+        <SocietyChartsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
       </Screen>
     );
   }
@@ -491,6 +644,7 @@ export default function AdminScreen() {
       compactCurrency={compactCurrency}
       platformAdmin={platformAdmin}
       setAdminMode={setAdminMode}
+      adminMode={adminMode}
     />
   );
 }
@@ -543,6 +697,7 @@ function SocietyAdminContent({
   compactCurrency,
   platformAdmin,
   setAdminMode,
+  adminMode,
 }: {
   router: ReturnType<typeof useRouter>;
   tabs: { key: SocietyTabKey; label: string }[];
@@ -591,15 +746,16 @@ function SocietyAdminContent({
   compactCurrency: (value: number) => string;
   platformAdmin: boolean;
   setAdminMode: (mode: AdminMode) => void;
+  adminMode: AdminMode;
 }) {
   const [ledgerMode, setLedgerMode] = useState<"list" | "grid">("list");
 
   return (
     <Screen>
-      <ScreenHeader padded showBack title="Admin" subtitle="Society operations" />
+      <ScreenHeader padded showBack title="Admin" subtitle="Society operations" onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
       <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}>
-        <AdminModeSwitch
-          currentMode="society"
+        <AdminModeSelector
+          currentMode={adminMode}
           onChange={setAdminMode}
           isSocietyAdmin={canManage}
           isPlatformAdmin={platformAdmin}
@@ -607,6 +763,35 @@ function SocietyAdminContent({
       </View>
 
       <View style={{ flex: 1 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.sm, paddingVertical: spacing.sm }}
+        >
+          {tabs.map((t) => (
+            <TouchableOpacity
+              key={t.key}
+              onPress={() => setTab(t.key as SocietyTabKey)}
+              style={{
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                borderRadius: radius.pill,
+                backgroundColor: tab === t.key ? colors.primary : colors.card,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: tab === t.key ? colors.primary : colors.border,
+              }}
+            >
+              <AppText
+                variant="caption"
+                weight={tab === t.key ? "700" : "500"}
+                color={tab === t.key ? colors.primaryForeground : colors.mutedForeground}
+              >
+                {t.label}
+              </AppText>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
         <SectionHeader
           title={tabs.find((t) => t.key === tab)?.label ?? "Admin"}
           right={
@@ -815,3 +1000,119 @@ function AddMemberSheet({ onAdded }: { onAdded: (name: string) => void }) {
     </Sheet>
   );
 }
+
+function QuickAction({
+  icon: Icon,
+  iconColor,
+  iconBg,
+  title,
+  subtitle,
+  onPress,
+}: {
+  icon: any;
+  iconColor: string;
+  iconBg: string;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.quickAction,
+        { backgroundColor: pressed ? colors.muted : colors.card },
+      ]}
+    >
+      <View style={[styles.iconWrapper, { backgroundColor: iconBg }]}>
+        <Icon size={20} color={iconColor} strokeWidth={2} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="bodySmall" weight="600" color={colors.foreground}>
+          {title}
+        </AppText>
+        <AppText variant="caption" color={colors.mutedForeground}>
+          {subtitle}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  accountCard: {
+    width: "100%",
+    maxWidth: 400,
+    backgroundColor: "transparent",
+    borderRadius: 20,
+    overflow: "hidden",
+  },
+  accountHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    padding: 24,
+    backgroundColor: "transparent",
+  },
+  avatarWrapper: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountInfo: {
+    flex: 1,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "transparent",
+    marginHorizontal: 24,
+    opacity: 0.15,
+  },
+  quickActions: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 12,
+  },
+  quickAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "transparent",
+  },
+  iconWrapper: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  societyInfo: {
+    padding: 20,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 14,
+    backgroundColor: "transparent",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "transparent",
+  },
+  infoRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  infoItem: {
+    alignItems: "center",
+    gap: 4,
+  },
+});
+
+
+

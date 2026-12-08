@@ -12,6 +12,7 @@ import {
 
 import { AppText } from "@/components/common/app-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 export type ButtonVariant =
   | "primary"
@@ -45,13 +46,20 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const { colors, radius, spacing } = useAppTheme();
+  const { isSmall } = useScreenSize();
   const isDisabled = Boolean(disabled || loading);
 
   const palette = getPalette(variant, colors);
 
-  const heights = { sm: 38, md: 48, lg: 54 };
-  const fontSizes = { sm: 13, md: 15, lg: 16 };
+  const heights = { sm: 40, md: 48, lg: 54 };
+  const fontSizes = { sm: 12, md: 14, lg: 16 };
   const horizontalPadding = { sm: spacing.md, md: spacing.lg, lg: spacing.xl };
+  const iconSizes = { sm: 14, md: 16, lg: 18 };
+
+  const height = isSmall ? heights[size] + 4 : heights[size];
+  const fontSize = isSmall ? fontSizes[size] : fontSizes[size];
+  const hPadding = horizontalPadding[size];
+  const iconSize = iconSizes[size];
 
   return (
     <Pressable
@@ -65,17 +73,18 @@ export function Button({
         );
         onPress?.(event);
       }}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       style={({ pressed }) => [
         styles.base,
         {
-          minHeight: heights[size],
-          paddingHorizontal: horizontalPadding[size],
+          minHeight: height,
+          paddingHorizontal: hPadding,
           backgroundColor: palette.background,
           borderColor: palette.border,
-          borderWidth: variant === "outline" ? 1 : 0,
+          borderWidth: variant === "outline" ? StyleSheet.hairlineWidth : 0,
           borderRadius: radius.md,
-          opacity: isDisabled ? 0.5 : pressed ? 0.86 : 1,
-          transform: [{ scale: pressed && !isDisabled ? 0.995 : 1 }],
+          opacity: isDisabled ? 0.48 : pressed ? 0.88 : 1,
+          transform: [{ scale: pressed && !isDisabled ? 0.985 : 1 }],
           alignSelf: fullWidth ? "stretch" : "flex-start",
         },
         style,
@@ -86,18 +95,18 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {Icon && iconPosition === "left" ? (
-            <Icon size={17} color={palette.foreground} strokeWidth={2.2} />
+            <Icon size={iconSize} color={palette.foreground} strokeWidth={2.2} />
           ) : null}
           <AppText
             variant="label"
             weight="600"
-            style={{ fontSize: fontSizes[size], letterSpacing: 0 }}
+            style={{ fontSize: fontSize, letterSpacing: 0.2 }}
             color={palette.foreground}
           >
             {label}
           </AppText>
           {Icon && iconPosition === "right" ? (
-            <Icon size={17} color={palette.foreground} strokeWidth={2.2} />
+            <Icon size={iconSize} color={palette.foreground} strokeWidth={2.2} />
           ) : null}
         </View>
       )}
@@ -105,7 +114,10 @@ export function Button({
   );
 }
 
-function getPalette(variant: ButtonVariant, colors: ReturnType<typeof useAppTheme>["colors"]) {
+function getPalette(
+  variant: ButtonVariant,
+  colors: ReturnType<typeof useAppTheme>["colors"]
+) {
   switch (variant) {
     case "secondary":
       return {
@@ -116,8 +128,8 @@ function getPalette(variant: ButtonVariant, colors: ReturnType<typeof useAppThem
     case "outline":
       return {
         background: "transparent",
-        foreground: colors.foreground,
-        border: colors.borderStrong,
+        foreground: colors.primary,
+        border: colors.primary,
       };
     case "ghost":
       return {

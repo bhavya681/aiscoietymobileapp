@@ -14,6 +14,7 @@ import {
 } from "react-native-safe-area-context";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useScreenSize } from "@/hooks/use-responsive";
 
 type ScreenProps = {
   children: React.ReactNode;
@@ -77,13 +78,17 @@ export function ScrollScreen({
   keyboard = false,
 }: ScrollScreenProps) {
   const { colors, spacing } = useAppTheme();
+  const { isSmall, isLarge } = useScreenSize();
+
+  const horizontalPadding = isSmall ? spacing.lg : isLarge ? spacing.xl * 1.5 : spacing.xl;
+  const bottomPadding = bottomInset ? (isSmall ? spacing.xl : spacing.huge) : spacing.lg;
 
   return (
     <Screen edges={edges} style={style} keyboard={keyboard}>
       {header ? (
         <View
           style={{
-            paddingHorizontal: spacing.xl,
+            paddingHorizontal: horizontalPadding,
             paddingTop: spacing.sm,
             paddingBottom: spacing.sm,
             backgroundColor: colors.background,
@@ -100,9 +105,9 @@ export function ScrollScreen({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           {
-            paddingHorizontal: spacing.xl,
+            paddingHorizontal: horizontalPadding,
             paddingTop: spacing.sm,
-            paddingBottom: bottomInset ? spacing.huge : spacing.lg,
+            paddingBottom: bottomPadding,
           },
           contentContainerStyle,
         ]}

@@ -42,11 +42,19 @@ export function ScreenHeader({
       ]}
     >
       {showBack ? (
-        <View style={styles.row}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => (onBack ? onBack() : router.back())}
+            onPress={() => {
+              if (onBack) {
+                onBack();
+              } else if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace("/(tabs)");
+              }
+            }}
             hitSlop={10}
             style={({ pressed }) => [
               styles.backButton,
@@ -60,7 +68,28 @@ export function ScreenHeader({
           >
             <ChevronLeft size={20} color={colors.foreground} strokeWidth={2.2} />
           </Pressable>
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, gap: 2 }}>
+            {eyebrow ? (
+              <AppText
+                variant="monoLabel"
+                color={colors.mutedForeground}
+                style={{ textTransform: "uppercase" }}
+              >
+                {eyebrow}
+              </AppText>
+            ) : null}
+            <AppText
+              variant={compact ? "heading" : "title"}
+              numberOfLines={2}
+            >
+              {title}
+            </AppText>
+            {subtitle ? (
+              <AppText variant="bodySmall" color={colors.mutedForeground}>
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
           {right}
         </View>
       ) : right ? (
@@ -70,25 +99,30 @@ export function ScreenHeader({
         </View>
       ) : null}
 
-      <View style={{ gap: 4 }}>
-        {eyebrow ? (
+      {!showBack ? (
+        <View style={{ gap: 4 }}>
+          {eyebrow ? (
+            <AppText
+              variant="monoLabel"
+              color={colors.mutedForeground}
+              style={{ textTransform: "uppercase" }}
+            >
+              {eyebrow}
+            </AppText>
+          ) : null}
           <AppText
-            variant="monoLabel"
-            color={colors.mutedForeground}
-            style={{ textTransform: "uppercase" }}
+            variant={compact ? "heading" : "title"}
+            numberOfLines={2}
           >
-            {eyebrow}
+            {title}
           </AppText>
-        ) : null}
-        <AppText variant={compact ? "heading" : "title"} numberOfLines={2}>
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText variant="bodySmall" color={colors.mutedForeground}>
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
+          {subtitle ? (
+            <AppText variant="bodySmall" color={colors.mutedForeground}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

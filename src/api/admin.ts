@@ -70,3 +70,34 @@ export async function getAdminCharts() {
   return response.data;
 }
 
+export async function getAdminSummary() {
+  const response = await api.get("/admin/summary");
+  return response.data;
+}
+
+export async function getMemberOutstandingReport() {
+  const response = await api.get("/admin/reports/member-outstanding");
+  return response.data;
+}
+
+export async function getCollectionReport() {
+  const response = await api.get("/admin/reports/collection");
+  return response.data;
+}
+
+export async function getAgingReport() {
+  const response = await api.get("/admin/reports/aging");
+  return response.data;
+}
+
+export async function getAuditLogs(params?: {
+  action?: string;
+  entityType?: string;
+  actorId?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const response = await api.get("/audit-logs", { params });
+  return response.data;
+}
+

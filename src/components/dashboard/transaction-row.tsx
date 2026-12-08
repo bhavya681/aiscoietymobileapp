@@ -86,6 +86,7 @@ export function TransactionRow({ record, onPress, last = false }: TransactionRow
           variant="bodySmall"
           weight="700"
           color={paid ? colors.foreground : colors.warning}
+          style={{ fontVariant: ["tabular-nums"] }}
         >
           {formatCurrency(paid ? record.monthlyAmount : record.pendingAmount)}
         </AppText>

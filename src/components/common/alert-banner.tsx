@@ -65,7 +65,7 @@ export function AlertBanner({
             {title}
           </AppText>
         ) : null}
-        <AppText variant="caption" color={palette.foreground} style={{ opacity: 0.92 }}>
+        <AppText variant="bodySmall" color={palette.foreground} style={{ opacity: 0.92 }}>
           {message}
         </AppText>
         {actionLabel && onAction ? (
@@ -117,9 +117,9 @@ function getPalette(
     case "info":
     default:
       return {
-        background: colors.primarySoft,
-        foreground: colors.primary,
-        border: colors.primary + "33",
+        background: colors.infoSoft,
+        foreground: colors.info,
+        border: colors.info + "33",
       };
   }
 }
