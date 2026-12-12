@@ -137,7 +137,7 @@ export async function downloadBillPdf(
   authToken?: string | null
 ): Promise<void> {
   const filename = `bill-${billId}.pdf`;
-  await downloadAndSharePdf(`/billing/${billId}/pdf`, filename, authToken);
+  await downloadAndSharePdf(`/maintenance/invoice/${billId}/pdf`, filename, authToken);
 }
 
 export async function downloadReportPdf(

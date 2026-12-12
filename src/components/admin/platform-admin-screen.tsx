@@ -8,6 +8,8 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  FileText,
+  Plus,
   Grid,
   RefreshCw,
   RotateCcw,
@@ -29,6 +31,7 @@ import {
 } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
+import { AdminNavigation } from "@/components/admin/admin-navigation";
 import { AppText } from "@/components/common/app-text";
 import { Badge } from "@/components/common/badge";
 import { Button } from "@/components/common/button";
@@ -41,10 +44,12 @@ import { Sheet } from "@/components/common/sheet";
 import { Skeleton } from "@/components/common/skeleton";
 import { TextField } from "@/components/common/text-field";
 import { MetricTile } from "@/components/dashboard/metric-tile";
+import { BillEditSheet, type BillEditTarget } from "@/components/admin/bill-edit-sheet";
 import {
   usePlatformAlerts,
   usePlatformAnalytics,
   usePlatformAudit,
+  usePlatformBills,
   usePlatformDashboard,
   useFinancialPeriods,
   usePlatformHealth,
@@ -53,8 +58,10 @@ import {
   usePlatformReversals,
   usePlatformSocieties,
   usePlatformSocietyDetail,
+  usePlatformSocietyFinancials,
   usePlatformUsers,
   usePlatformWaivers,
+  useGeneratePlatformBills,
   useSetPlatformAdmin,
   useVerifyPlatformPayment,
 } from "@/features/platform/queries";
@@ -62,6 +69,8 @@ import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   PlatformAlert,
+  PlatformAuditLog,
+  PlatformBill,
   PlatformPayment,
   PlatformSociety,
   PlatformUser,
@@ -80,6 +89,8 @@ type PlatformTab =
   | "dashboard"
   | "societies"
   | "payments"
+  | "bills"
+  | "activity"
   | "insights"
   | "users"
   | "audit"
@@ -95,9 +106,11 @@ const TABS: { key: PlatformTab; label: string; icon: any }[] = [
   { key: "dashboard", label: "Dashboard", icon: Grid },
   { key: "societies", label: "Societies", icon: Building2 },
   { key: "payments", label: "Payments", icon: Wallet },
+  { key: "bills", label: "Bills", icon: FileText },
+  { key: "activity", label: "Activity", icon: Activity },
   { key: "insights", label: "Insights", icon: BarChart3 },
   { key: "users", label: "Users", icon: Users },
-  { key: "audit", label: "Audit", icon: ClipboardList },
+  { key: "audit", label: "Audit Logs", icon: ClipboardList },
   { key: "interest", label: "Interest", icon: TrendingUp },
   { key: "waivers", label: "Waivers", icon: ShieldAlert },
   { key: "reversals", label: "Reversals", icon: AlertTriangle },
@@ -108,7 +121,7 @@ const TABS: { key: PlatformTab; label: string; icon: any }[] = [
 ];
 
 export function PlatformAdminScreen() {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
   const [tab, setTab] = useState<PlatformTab>("dashboard");
 
   return (
@@ -130,43 +143,18 @@ export function PlatformAdminScreen() {
         subtitle="Operate across every society on the platform."
       />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => setTab(item.key)}
-              style={({ pressed }) => [
-                styles.tabPill,
-                {
-                  backgroundColor: active ? colors.primary : colors.card,
-                  borderColor: active ? colors.primary : colors.border,
-                  opacity: pressed ? 0.85 : 1,
-                },
-              ]}
-            >
-              <item.icon
-                size={15}
-                color={active ? colors.primaryForeground : colors.foreground}
-              />
-              <AppText
-                variant="label"
-                weight="600"
-                color={active ? colors.primaryForeground : colors.foreground}
-              >
-                {item.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
+      <AdminNavigation
+        items={TABS}
+        activeKey={tab}
+        primaryKeys={["dashboard", "societies", "bills", "payments"]}
+        onSelect={(key) => setTab(key as PlatformTab)}
+      />
 
       {tab === "dashboard" && <DashboardTab />}
       {tab === "societies" && <SocietiesTab />}
       {tab === "payments" && <PaymentsTab />}
+      {tab === "bills" && <PlatformBillsTab />}
+      {tab === "activity" && <ActivityTab />}
       {tab === "insights" && <InsightsTab />}
       {tab === "users" && <UsersTab />}
       {tab === "audit" && <AuditTab />}
@@ -430,6 +418,7 @@ function SocietyRow({
 function SocietyDetail({ id }: { id: string }) {
   const { colors, spacing } = useAppTheme();
   const detail = usePlatformSocietyDetail(id);
+  const financials = usePlatformSocietyFinancials(id);
 
   if (detail.isLoading && !detail.data) {
     return <Skeleton height={220} radius={14} />;
@@ -557,6 +546,47 @@ function SocietyDetail({ id }: { id: string }) {
           </View>
         </>
       ) : null}
+
+      <SectionHeader
+        title="Financial controls"
+        caption={financials.data ? `${financials.data.periods.length} periods` : undefined}
+      />
+      {financials.isLoading && !financials.data ? (
+        <Skeleton height={84} radius={14} />
+      ) : financials.isError ? (
+        <Card>
+          <ErrorState
+            message={errorMessage(financials.error)}
+            onRetry={() => void financials.refetch()}
+          />
+        </Card>
+      ) : financials.data ? (
+        <Card style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", gap: spacing.md }}>
+            <Stat label="Open periods" value={String(financials.data.periods.filter((period) => period.status === "open").length)} />
+            <Stat label="Locked periods" value={String(financials.data.periods.filter((period) => period.status === "locked").length)} />
+            <Stat label="Overrides" value={String(financials.data.overrideRequests.length)} />
+          </View>
+          {financials.data.overrideRequests.slice(0, 3).map((request) => (
+            <View key={request._id} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.sm, gap: 2 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.sm }}>
+                <AppText variant="caption" weight="600" numberOfLines={1} style={{ flex: 1 }}>
+                  {titleCase(request.requestedOperation)}
+                </AppText>
+                <Badge label={titleCase(request.status)} tone={request.status === "approved" || request.status === "used" ? "success" : request.status === "rejected" ? "danger" : "warning"} size="sm" />
+              </View>
+              <AppText variant="micro" color={colors.mutedForeground} numberOfLines={2}>
+                {request.reason}
+              </AppText>
+            </View>
+          ))}
+          {financials.data.overrideRequests.length === 0 ? (
+            <AppText variant="caption" color={colors.mutedForeground}>
+              No override requests for this society.
+            </AppText>
+          ) : null}
+        </Card>
+      ) : null}
     </View>
   );
 }
@@ -670,6 +700,189 @@ function PaymentsTab() {
         </View>
       )}
     </View>
+  );
+}
+
+function PlatformBillsTab() {
+  const { colors, spacing } = useAppTheme();
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<BillEditTarget | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const bills = usePlatformBills({ status: status || undefined, reference: search.trim() || undefined, limit: 50 });
+  const rows = bills.data?.bills ?? [];
+  const totalBilled = rows.reduce((sum, bill) => sum + bill.principalPaise, 0) / 100;
+  const totalOutstanding = rows.reduce((sum, bill) => sum + bill.outstandingPaise, 0) / 100;
+  const paidCount = rows.filter((bill) => bill.status === "paid").length;
+  const overdueCount = rows.filter((bill) => bill.status === "overdue").length;
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <View style={{ flex: 1 }}><SectionHeader title="Global bills" caption="Create or update bills across societies." /></View>
+        <Button label="Create" icon={Plus} size="sm" fullWidth={false} onPress={() => setCreateOpen(true)} />
+      </View>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <MetricTile icon={FileText} label="Bills" value={String(bills.data?.total ?? 0)} hint={formatCurrency(totalBilled)} tone="primary" />
+        <MetricTile icon={Wallet} label="Outstanding" value={formatCurrency(totalOutstanding)} hint={`${overdueCount} overdue`} tone="warning" />
+      </View>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <MetricTile icon={CheckCircle2} label="Paid" value={String(paidCount)} hint="Across the loaded page" tone="success" />
+        <MetricTile icon={AlertTriangle} label="Overdue" value={String(overdueCount)} hint="Needs attention" tone="warning" />
+      </View>
+      <TextField icon={Search} value={search} onChangeText={setSearch} placeholder="Search bill number" autoCapitalize="none" autoCorrect={false} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {["", "draft", "issued", "partially_paid", "paid", "overdue", "cancelled"].map((value) => {
+          const active = status === value;
+          return (
+            <Pressable key={value || "all"} onPress={() => setStatus(value)} style={[styles.tabPill, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}>
+              <AppText variant="label" weight="600" color={active ? colors.primaryForeground : colors.foreground}>{value ? titleCase(value) : "All"}</AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {bills.isLoading && !bills.data ? (
+        <ListSkeleton filter rows={4} />
+      ) : bills.isError ? (
+        <Card><ErrorState message={errorMessage(bills.error)} onRetry={() => void bills.refetch()} /></Card>
+      ) : rows.length === 0 ? (
+        <Card><EmptyState icon={FileText} title="No bills found" description="Try another search or status filter." /></Card>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          {rows.map((bill) => <PlatformBillRow key={bill._id} bill={bill} onEdit={() => setEditing({ billId: bill._id, billNumber: bill.billNumber, amount: bill.principalPaise / 100, dueDate: bill.dueDate, reason: bill.reason, status: bill.status })} />)}
+        </View>
+      )}
+      <BillEditSheet key={editing?.billId ?? "closed"} target={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
+      <PlatformBillCreateSheet visible={createOpen} onClose={() => setCreateOpen(false)} />
+    </View>
+  );
+}
+
+function PlatformBillCreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { colors, spacing, radius } = useAppTheme();
+  const societies = usePlatformSocieties({ limit: 100 });
+  const [societyId, setSocietyId] = useState("");
+  const [billingPeriod, setBillingPeriod] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [dueDate, setDueDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const detail = usePlatformSocietyDetail(societyId || null);
+  const generate = useGeneratePlatformBills();
+  const residents = (detail.data?.members ?? []).filter((member) => member.role === "resident");
+
+  const chooseSociety = (id: string) => {
+    setSocietyId(id);
+    setSelected(new Set());
+  };
+
+  const toggleAll = () => {
+    setSelected(selected.size === residents.length ? new Set() : new Set(residents.map((member) => member.user._id)));
+  };
+
+  const submit = () => {
+    const numericAmount = Number(amount);
+    if (!societyId || selected.size === 0 || !Number.isFinite(numericAmount) || numericAmount <= 0 || !reason.trim()) {
+      Alert.alert("Complete bill details", "Choose a society, select residents, and provide amount and reason.");
+      return;
+    }
+    generate.mutate(
+      { societyId, billingPeriod, amount: numericAmount, dueDate, reason: reason.trim(), userIds: Array.from(selected) },
+      {
+        onSuccess: (result) => {
+          Alert.alert("Bills created", `${result.created.length} bill${result.created.length === 1 ? "" : "s"} created${result.skipped.length ? `, ${result.skipped.length} skipped` : ""}.`);
+          setSelected(new Set());
+          setAmount("");
+          setReason("");
+          onClose();
+        },
+        onError: (error) => Alert.alert("Could not create bills", errorMessage(error)),
+      }
+    );
+  };
+
+  return (
+    <Sheet visible={visible} onClose={generate.isPending ? () => undefined : onClose} title="Create platform bills" description="Create bills for selected residents in any society. Platform Admin authority includes older and locked periods.">
+      <TextField label="Billing period (YYYY-MM)" value={billingPeriod} onChangeText={setBillingPeriod} placeholder="2026-12" />
+      <TextField label="Due date (YYYY-MM-DD)" value={dueDate} onChangeText={setDueDate} placeholder="2026-12-10" />
+      <TextField label="Amount per resident (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="2500" />
+      <TextField label="Reason" value={reason} onChangeText={setReason} multiline placeholder="Monthly maintenance" />
+      <SectionHeader title="Society" />
+      {societies.isLoading ? <ListSkeleton rows={3} /> : <View style={{ gap: spacing.xs }}>{(societies.data?.societies ?? []).map((society) => <Pressable key={society._id} onPress={() => chooseSociety(society._id)} style={{ padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: societyId === society._id ? colors.primary : colors.border, backgroundColor: societyId === society._id ? colors.primarySoft : colors.card }}><AppText variant="bodySmall" weight="600">{society.name}</AppText><AppText variant="caption" color={colors.mutedForeground}>{society.slug}</AppText></Pressable>)}</View>}
+      {societyId ? <>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><SectionHeader title={`Residents (${selected.size} selected)`} /><Button label={selected.size === residents.length ? "Clear" : "All"} size="sm" variant="outline" fullWidth={false} onPress={toggleAll} disabled={residents.length === 0} /></View>
+        {detail.isLoading ? <ListSkeleton rows={4} /> : detail.isError ? <ErrorState message={errorMessage(detail.error)} onRetry={() => void detail.refetch()} /> : residents.length === 0 ? <EmptyState icon={Users} title="No residents" description="This society has no resident memberships yet." /> : <View style={{ gap: spacing.xs }}>{residents.map((member) => { const active = selected.has(member.user._id); return <Pressable key={member._id} onPress={() => setSelected((current) => { const next = new Set(current); if (next.has(member.user._id)) next.delete(member.user._id); else next.add(member.user._id); return next; })} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.card }}><View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : "transparent" }} /><View style={{ flex: 1 }}><AppText variant="bodySmall" weight="600">{member.user.name}</AppText><AppText variant="caption" color={colors.mutedForeground}>{member.user.email}{member.flat ? ` · ${member.flat}` : ""}</AppText></View></Pressable>; })}</View>}
+      </> : <AppText variant="caption" color={colors.mutedForeground}>Select a society to load its residents.</AppText>}
+      {generate.isError ? <AlertBanner tone="danger" message={errorMessage(generate.error)} /> : null}
+      <Button label="Create bills" icon={Plus} loading={generate.isPending} disabled={generate.isPending || !societyId || selected.size === 0 || !amount.trim() || !reason.trim()} onPress={submit} />
+    </Sheet>
+  );
+}
+
+function ActivityTab() {
+  const { spacing } = useAppTheme();
+  const [search, setSearch] = useState("");
+  const activity = usePlatformAudit({ limit: 50 });
+  const rows = (activity.data?.logs.list ?? []).filter((log) => {
+    const query = search.trim().toLowerCase();
+    if (!query) return true;
+    return `${log.action} ${log.entityType} ${log.actor.name} ${log.society.name}`.toLowerCase().includes(query);
+  });
+
+  if (activity.isLoading && !activity.data) return <ListSkeleton filter rows={5} />;
+  if (activity.isError && !activity.data) return <Card><ErrorState message={errorMessage(activity.error)} onRetry={() => void activity.refetch()} /></Card>;
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <TextField icon={Search} value={search} onChangeText={setSearch} placeholder="Search platform activity" autoCapitalize="none" />
+      <SectionHeader title="Recent activity" caption={activity.data ? `${activity.data.logs.total} events` : undefined} />
+      {rows.length === 0 ? (
+        <Card><EmptyState icon={Activity} title="No activity" description="Platform activity will appear here." /></Card>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          {rows.map((log) => <ActivityRow key={log._id} log={log} />)}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ActivityRow({ log }: { log: PlatformAuditLog }) {
+  const { colors, spacing } = useAppTheme();
+  return (
+    <Card style={{ gap: spacing.xs }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.sm }}>
+        <AppText variant="bodySmall" weight="600" style={{ flex: 1 }} numberOfLines={1}>{titleCase(log.action)}</AppText>
+        <AppText variant="micro" color={colors.mutedForeground}>{formatDateTime(log.createdAt)}</AppText>
+      </View>
+      <AppText variant="caption" color={colors.mutedForeground} numberOfLines={1}>{log.actor.name} · {log.society.name} · {log.entityType}</AppText>
+    </Card>
+  );
+}
+
+function PlatformBillRow({ bill, onEdit }: { bill: PlatformBill; onEdit: () => void }) {
+  const { colors, spacing } = useAppTheme();
+  const canEdit = bill.status !== "paid";
+  return (
+    <Card style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="bodySmall" weight="700">{bill.billNumber}</AppText>
+          <AppText variant="caption" color={colors.mutedForeground} numberOfLines={1}>{bill.society?.name ?? "Society"} · {bill.user?.name ?? "Resident"}</AppText>
+          <AppText variant="micro" color={colors.mutedForeground}>{bill.billingPeriod} · Flat {bill.flat || "Unassigned"}</AppText>
+        </View>
+        <Badge label={titleCase(bill.status)} tone={bill.status === "paid" ? "success" : bill.status === "overdue" ? "danger" : bill.status === "partially_paid" ? "warning" : "info"} size="sm" />
+      </View>
+      <View style={{ flexDirection: "row", gap: spacing.md }}>
+        <Stat label="Amount" value={formatCurrency(bill.principalPaise / 100)} />
+        <Stat label="Due" value={formatCurrency(bill.outstandingPaise / 100)} />
+        <Stat label="Date" value={formatDate(bill.dueDate)} />
+      </View>
+      <Button label={canEdit ? "Edit bill" : "Paid bill"} icon={canEdit ? FileText : CheckCircle2} size="sm" variant="outline" onPress={onEdit} disabled={!canEdit} />
+    </Card>
   );
 }
 
@@ -1486,27 +1699,72 @@ function HealthTab() {
 }
 
 function FinancialPeriodsTab() {
-  const { spacing } = useAppTheme();
-  const periods = useFinancialPeriods({ limit: 50 });
+  const { colors, spacing, radius } = useAppTheme();
+  const [societyId, setSocietyId] = useState<string | null>(null);
+  const societies = usePlatformSocieties({ limit: 100 });
+  const periods = useFinancialPeriods(
+    societyId ? { societyId, limit: 50 } : undefined,
+    Boolean(societyId)
+  );
 
-  const loading = periods.isLoading && !periods.data;
   const rows = periods.data?.periods ?? [];
-
-  if (periods.isError && !periods.data) {
-    return (
-      <Card>
-        <ErrorState message={errorMessage(periods.error)} onRetry={() => void periods.refetch()} />
-      </Card>
-    );
-  }
 
   return (
     <View style={{ gap: spacing.lg }}>
-      {loading ? (
+      <Card style={{ gap: spacing.sm }}>
+        <SectionHeader title="Society" caption="Choose a society to inspect its financial periods." />
+        {societies.isLoading && !societies.data ? (
+          <ListSkeleton rows={3} />
+        ) : societies.isError ? (
+          <ErrorState message={errorMessage(societies.error)} onRetry={() => void societies.refetch()} compact />
+        ) : (societies.data?.societies ?? []).length === 0 ? (
+          <EmptyState icon={Building2} title="No societies available" compact />
+        ) : (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+            {(societies.data?.societies ?? []).map((society) => {
+              const selected = societyId === society._id;
+              return (
+                <Pressable
+                  key={society._id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => setSocietyId(society._id)}
+                  style={{
+                    minWidth: "46%",
+                    flexGrow: 1,
+                    padding: spacing.sm,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: selected ? colors.primary : colors.border,
+                    backgroundColor: selected ? colors.primarySoft : colors.card,
+                  }}
+                >
+                  <AppText variant="bodySmall" weight="700" numberOfLines={1}>
+                    {society.name}
+                  </AppText>
+                  <AppText variant="micro" color={colors.mutedForeground} numberOfLines={1}>
+                    {society.slug}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </Card>
+
+      {!societyId ? (
+        <Card>
+          <EmptyState icon={Clock} title="Select a society" description="Financial periods are loaded for one society at a time." compact />
+        </Card>
+      ) : periods.isLoading && !periods.data ? (
         <View style={{ gap: spacing.sm }}>
           <Skeleton height={56} radius={8} />
           <Skeleton height={32} radius={4} width="40%" />
         </View>
+      ) : periods.isError ? (
+        <Card>
+          <ErrorState message={errorMessage(periods.error)} onRetry={() => void periods.refetch()} />
+        </Card>
       ) : periods.data ? (
         <>
           <SectionHeader title="Financial periods" caption={`${periods.data.total} total`} />
@@ -1566,12 +1824,11 @@ function DashboardSkeleton() {
   );
 }
 
-function ListSkeleton() {
+function ListSkeleton({ filter = false, rows = 3 }: { filter?: boolean; rows?: number } = {}) {
   return (
     <View style={{ gap: 8 }}>
-      <Skeleton height={76} radius={14} />
-      <Skeleton height={76} radius={14} />
-      <Skeleton height={76} radius={14} />
+      {filter ? <Skeleton height={44} radius={10} /> : null}
+      {Array.from({ length: rows }, (_, index) => <Skeleton key={index} height={76} radius={14} />)}
     </View>
   );
 }

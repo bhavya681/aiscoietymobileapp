@@ -11,6 +11,7 @@ export type SocietySummary = {
   slug: string;
   role: MembershipRole;
   flat?: string | null;
+  status?: "active" | "invited";
 };
 
 export type SocietyListItem = {
@@ -49,6 +50,7 @@ export type Profile = {
   role: AccountRole;
   platformAdmin?: boolean;
   activeSocietyId?: string | null;
+  activeFlatId?: string | null;
   activeSociety?: SocietySummary | ActiveSociety | null;
   societies?: SocietySummary[];
   createdAt?: string;
@@ -62,6 +64,7 @@ export type AuthUser = {
   phone?: string;
   address?: string;
   activeSocietyId?: string | null;
+  activeFlatId?: string | null;
   activeSociety?: SocietySummary | ActiveSociety | null;
   societies?: SocietySummary[];
 };
@@ -69,12 +72,15 @@ export type AuthUser = {
 export type MaintenanceRecord = {
   _id: string;
   userId: string;
+  billId?: string | null;
+  billingPeriod?: string;
   monthlyAmount: number;
   pendingAmount: number;
   dueDate: string;
   status: MaintenanceStatus;
   paidAt?: string | null;
   paymentMethod?: string | null;
+  paymentId?: string | null;
   createdAt?: string;
 };
 
@@ -110,6 +116,7 @@ export type InvoiceResponse = {
 export type PaymentResponse = {
   amount: number;
   transactionId: string;
+  paymentId?: string | null;
 };
 
 export type ChatConfirmation = {
@@ -234,6 +241,8 @@ export type SignupInput = {
   societyMode: "create" | "join";
   societyName?: string;
   inviteCode?: string;
+  flatId?: string;
+  relationship?: AssociationRelationship;
 };
 
 export type SignupResponse = {
@@ -251,6 +260,97 @@ export type UpdateProfileInput = {
 export type ChangePasswordInput = {
   currentPassword: string;
   newPassword: string;
+};
+
+export type FlatStatus = "vacant" | "occupied" | "pending_approval";
+export type AssociationRelationship =
+  | "owner"
+  | "tenant"
+  | "family_member"
+  | "authorized_occupant";
+export type AssociationStatus = "pending" | "approved" | "rejected";
+
+export type SocietyFlat = {
+  _id: string;
+  societyId?: string;
+  buildingId?: string | { _id: string; name: string };
+  wingId?: string | { _id: string; name: string };
+  number: string;
+  bhkType: string;
+  carpetArea?: number | null;
+  status: FlatStatus;
+  active: boolean;
+};
+
+export type SocietyWing = {
+  _id: string;
+  name: string;
+  active: boolean;
+  buildingId: string;
+  flats: SocietyFlat[];
+};
+
+export type SocietyBuilding = {
+  _id: string;
+  name: string;
+  details?: string;
+  active: boolean;
+  wings: SocietyWing[];
+};
+
+export type FlatAssociation = {
+  _id: string;
+  societyId: string;
+  flatId: SocietyFlat | string;
+  userId?: SocietyMember | string;
+  relationship: AssociationRelationship;
+  status: AssociationStatus;
+  isPrimary?: boolean;
+  remarks?: string;
+  requestedAt?: string;
+  createdAt?: string;
+  reviewedAt?: string | null;
+};
+
+export type MyFlat = FlatAssociation & {
+  flatId: SocietyFlat;
+  buildingName?: string;
+  wingName?: string;
+};
+
+export type MyFlatsResponse = {
+  society: CurrentSociety;
+  flats: MyFlat[];
+  associations: FlatAssociation[];
+  bills: Bill[];
+  maintenance: MaintenanceRecord[];
+};
+
+export type SocietyHierarchyResponse = { hierarchy: SocietyBuilding[] };
+
+export type MaintenanceConfiguration = {
+  _id: string;
+  societyId: string;
+  scope: "society" | "building" | "wing" | "flat";
+  scopeId?: string | null;
+  bhkType: string;
+  amountPaise: number;
+  effectiveFrom: string;
+  effectiveTo?: string | null;
+  createdAt?: string;
+};
+
+export type GenerateFlatBillsInput = {
+  billingPeriod: string;
+  dueDate: string;
+  reason?: string;
+  amount?: number;
+  flatIds?: string[];
+};
+
+export type GenerateFlatBillsResponse = {
+  created: { billId: string; flatId: string; flat: string; amountPaise: number }[];
+  skipped: string[];
 };
 
 export type SocietiesResponse = {
@@ -307,9 +407,11 @@ export type Bill = {
   dueDate: string;
   issueDate: string;
   status: BillStatus;
+  reason?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  source?: "bill" | "maintenance";
 };
 
 export type EligibleBillingMember = {
@@ -698,6 +800,48 @@ export type PlatformSocietyDetail = {
   };
 };
 
+export type PlatformSocietyFinancials = {
+  society: { _id: string; name: string; slug: string };
+  periods: FinancialPeriod[];
+  overrideRequests: OverrideRequest[];
+};
+
+export type PlatformBill = {
+  _id: string;
+  billNumber: string;
+  society: { _id: string; name: string; slug: string } | null;
+  user: { _id: string; name: string; email: string } | null;
+  flat: string;
+  billingPeriod: string;
+  financialYear?: string;
+  amount: string;
+  principalPaise: number;
+  paidPrincipalPaise: number;
+  outstandingPrincipalPaise: number;
+  interestPaise: number;
+  paidInterestPaise: number;
+  waivedInterestPaise: number;
+  penaltyPaise: number;
+  paidPenaltyPaise: number;
+  waivedPenaltyPaise: number;
+  outstandingPaise: number;
+  totalPayablePaise: number;
+  status: BillStatus;
+  paymentStatus: string;
+  dueDate: string;
+  issueDate: string;
+  reason: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PlatformBillsResponse = {
+  bills: PlatformBill[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
 export type PlatformPayment = {
   _id: string;
   society: { _id: string; name: string; slug: string } | null;
@@ -726,6 +870,8 @@ export type PlatformPaymentsResponse = {
   page: number;
   limit: number;
 };
+
+export type SocietyPaymentsResponse = PlatformPaymentsResponse;
 
 export type PlatformInterestCalculation = {
   _id: string;

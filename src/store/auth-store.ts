@@ -27,6 +27,7 @@ import type {
   SignupInput,
   SocietySummary,
   UpdateProfileInput,
+  AssociationRelationship,
 } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { deleteStoredItem, getStoredItem, setStoredItem } from "@/utils/storage";
@@ -69,7 +70,7 @@ type AuthState = {
     name: string;
     address?: string;
   }) => Promise<{ inviteCode?: string }>;
-  joinAndActivateSociety: (inviteCode: string) => Promise<void>;
+  joinAndActivateSociety: (input: { inviteCode: string; flatId: string; relationship: AssociationRelationship }) => Promise<{ pendingApproval?: boolean }>;
   handleUnauthorized: () => void;
   clearError: () => void;
   dismissSessionExpired: () => void;
@@ -125,6 +126,7 @@ function fallbackProfileFromLogin(
     address: loginUser.address ?? "",
     role: loginUser.role,
     activeSocietyId: loginUser.activeSocietyId ?? null,
+    activeFlatId: loginUser.activeFlatId ?? null,
     activeSociety: loginUser.activeSociety ?? null,
     societies: loginUser.societies ?? [],
   };
@@ -137,11 +139,22 @@ function withSocieties(
   activeSociety?: ActiveSociety | null
 ): Profile {
   const list = societies ?? profile.societies ?? [];
-  const activeId = activeSocietyId ?? profile.activeSocietyId ?? null;
+  const requestedId = activeSocietyId ?? profile.activeSocietyId ?? null;
+  const matchingSociety = requestedId
+    ? list.find((society) => society._id === requestedId) ?? null
+    : null;
+  const providedSociety = activeSociety ?? profile.activeSociety ?? null;
+  const validProvidedSociety =
+    providedSociety && (!requestedId || providedSociety._id === requestedId)
+      ? providedSociety
+      : null;
   const active =
-    activeSociety ??
-    profile.activeSociety ??
-    (activeId ? list.find((s) => s._id === activeId) ?? null : null);
+    matchingSociety ??
+    validProvidedSociety ??
+    list.find((society) => society.role === "owner" || society.role === "admin") ??
+    list[0] ??
+    null;
+  const activeId = active?._id ?? requestedId ?? null;
 
   return {
     ...profile,
@@ -152,8 +165,23 @@ function withSocieties(
 }
 
 export function getActiveMembershipRole(user: Profile | null): MembershipRole | null {
-  const role = user?.activeSociety?.role;
-  return role ?? null;
+  if (!user) return null;
+
+  const activeId = user.activeSocietyId ?? user.activeSociety?._id ?? null;
+  const matchingSociety = activeId
+    ? user.societies?.find((society) => society._id === activeId)
+    : null;
+  const providedSociety =
+    user.activeSociety &&
+    (!activeId || user.activeSociety._id === activeId)
+      ? user.activeSociety
+      : null;
+  const active =
+    matchingSociety ??
+    providedSociety ??
+    user.societies?.find((society) => society.role === "owner" || society.role === "admin");
+
+  return active?.role ?? null;
 }
 
 export function canManageActiveSociety(user: Profile | null): boolean {
@@ -163,6 +191,15 @@ export function canManageActiveSociety(user: Profile | null): boolean {
 
 export function isPlatformAdmin(user: Profile | null): boolean {
   return user?.platformAdmin === true;
+}
+
+export function resolveAdminMode(user: Profile | null, requested: AdminMode): AdminMode {
+  if (requested === "resident") return "resident";
+  if (requested === "platform" && isPlatformAdmin(user)) return "platform";
+  if (requested === "society" && canManageActiveSociety(user)) return "society";
+  if (isPlatformAdmin(user)) return "platform";
+  if (canManageActiveSociety(user)) return "society";
+  return "resident";
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -236,16 +273,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         const profile = await getProfile();
 
+        const restoredMode = resolveAdminMode(profile, session.adminMode ?? "resident");
+
         set({
           status: "authenticated",
           hydrated: true,
           hydrating: false,
           user: profile,
+          adminMode: restoredMode,
           offline: false,
           sessionExpired: false,
         });
 
-        void persistSession(session.token, session.mode, profile, session.adminMode ?? "society");
+        void persistSession(session.token, session.mode, profile, restoredMode);
       } catch (error) {
         if (isInvalidSessionError(error)) {
           await clearPersistedSession();
@@ -378,8 +418,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         : profile;
       const { token, mode, adminMode } = get();
 
-      set({ user: merged, offline: false });
-      void persistSession(token, mode, merged, adminMode);
+      const nextAdminMode = resolveAdminMode(merged, adminMode);
+      set({ user: merged, adminMode: nextAdminMode, offline: false });
+      void persistSession(token, mode, merged, nextAdminMode);
 
       return merged;
     } catch (error) {
@@ -447,10 +488,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return { inviteCode: society.inviteCode };
   },
 
-  joinAndActivateSociety: async (inviteCode) => {
-    await joinSociety(inviteCode);
+  joinAndActivateSociety: async (input) => {
+    const result = await joinSociety(input);
     clearAccountCaches();
     await get().refreshProfile();
+    return { pendingApproval: result.pendingApproval };
   },
 
   handleUnauthorized: () => {
@@ -478,9 +520,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setAdminMode: (mode: AdminMode) => {
     const { token, user, mode: authMode } = get();
-    set({ adminMode: mode });
+    const nextMode = resolveAdminMode(user, mode);
+    set({ adminMode: nextMode });
     if (user) {
-      void persistSession(token, authMode, user, mode);
+      void persistSession(token, authMode, user, nextMode);
     }
   },
 }));

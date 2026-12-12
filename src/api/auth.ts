@@ -110,6 +110,22 @@ export async function changePassword(
   return response.data.message;
 }
 
+export async function requestPasswordReset(email: string): Promise<string | undefined> {
+  const response = await api.post<ApiEnvelope<Record<string, never>>>(
+    "/users/reset-password",
+    { email }
+  );
+  return response.data.message;
+}
+
+export async function resetPasswordWithToken(input: { token: string; newPassword: string }): Promise<string | undefined> {
+  const response = await api.patch<ApiEnvelope<Record<string, never>>>(
+    "/users/reset-password",
+    input
+  );
+  return response.data.message;
+}
+
 export async function deleteAccount(): Promise<void> {
   await api.delete("/users/delete");
 }

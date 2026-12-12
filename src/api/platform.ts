@@ -4,6 +4,9 @@ import type {
   PlatformAlertsResponse,
   PlatformAnalytics,
   PlatformAuditResponse,
+  PlatformBillsResponse,
+  GenerateBillsInput,
+  GenerateBillsResponse,
   PlatformDashboard,
   PlatformHealth,
   PlatformInterestResponse,
@@ -11,6 +14,7 @@ import type {
   PlatformReversalsResponse,
   PlatformSocietiesResponse,
   PlatformSocietyDetail,
+  PlatformSocietyFinancials,
   PlatformUser,
   PlatformUsersResponse,
   PlatformWaiversResponse,
@@ -61,6 +65,32 @@ export async function getPlatformPayments(params?: {
   const response = await api.get<ApiEnvelope<PlatformPaymentsResponse>>(
     "/platform/payments",
     { params }
+  );
+  return response.data;
+}
+
+export async function getPlatformBills(params?: {
+  society?: string;
+  status?: string;
+  reference?: string;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  limit?: number;
+}): Promise<PlatformBillsResponse> {
+  const response = await api.get<ApiEnvelope<PlatformBillsResponse>>(
+    "/platform/bills",
+    { params }
+  );
+  return response.data;
+}
+
+export async function generatePlatformBills(
+  input: GenerateBillsInput & { societyId: string }
+): Promise<GenerateBillsResponse> {
+  const response = await api.post<ApiEnvelope<GenerateBillsResponse>>(
+    "/platform/bills/generate",
+    input
   );
   return response.data;
 }
@@ -198,16 +228,10 @@ export async function getPlatformAlerts(params?: {
   return response.data;
 }
 
-export async function getPlatformSocietyFinancials(id: string): Promise<{
-  society: { _id: string; name: string; slug: string };
-  periods: any[];
-  overrideRequests: any[];
-}> {
-  const response = await api.get<ApiEnvelope<{
-    society: { _id: string; name: string; slug: string };
-    periods: any[];
-    overrideRequests: any[];
-  }>>(`/platform/societies/${id}/financials`);
+export async function getPlatformSocietyFinancials(id: string): Promise<PlatformSocietyFinancials> {
+  const response = await api.get<ApiEnvelope<PlatformSocietyFinancials>>(
+    `/platform/societies/${id}/financials`
+  );
   return response.data;
 }
 

@@ -59,6 +59,13 @@ export default function ProfileScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const handleWorkspaceChange = (next: Parameters<typeof setAdminMode>[0]) => {
+    setAdminMode(next);
+    if (next !== "resident") {
+      router.push("/admin");
+    }
+  };
+
   if (!hydrated || !user) {
     return (
       <ScrollScreen>
@@ -139,6 +146,13 @@ export default function ProfileScreen() {
           onPress={() => router.push("/societies")}
           last
         />
+        <ListRow
+          title="My flats"
+          subtitle="Switch your active flat and track requests"
+          icon={Building2}
+          onPress={() => router.push("/my-flats")}
+          last
+        />
       </Card>
 
       <SectionHeader title="Account" />
@@ -184,9 +198,12 @@ export default function ProfileScreen() {
           <Card style={{ padding: spacing.md, gap: spacing.md }}>
             <AdminModeSelector
               currentMode={adminMode}
-              onChange={setAdminMode}
+              onChange={handleWorkspaceChange}
               isSocietyAdmin={canManageActiveSociety(user)}
               isPlatformAdmin={isPlatformAdmin(user)}
+              activeSociety={user.activeSociety}
+              societyCount={user.societies?.length ?? 0}
+              onOpenSocieties={() => router.push("/societies")}
             />
           </Card>
         </>

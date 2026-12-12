@@ -14,14 +14,14 @@ import {
   ReceiptText,
   RotateCcw,
   Search,
+  Settings2,
   ShieldAlert,
-  Trash2,
   TrendingUp,
   User,
   Users,
   Wallet,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -37,6 +37,7 @@ import {
 import { AdminMaintenanceRow } from "@/components/admin/admin-maintenance-row";
 import { AdminModeSelector } from "@/components/admin/admin-mode-selector";
 import { BulkBillingScreen } from "@/components/admin/bulk-billing-screen";
+import { FlatBillingScreen } from "@/components/admin/flat-billing-screen";
 import { FinancialPeriodScreen } from "@/components/admin/financial-period-screen";
 import { FinancialReportsScreen } from "@/components/admin/financial-reports-screen";
 import { InterestManagementScreen } from "@/components/admin/interest-management-screen";
@@ -46,7 +47,13 @@ import { ResidentRow } from "@/components/admin/resident-row";
 import { SocietyAuditScreen } from "@/components/admin/society-audit-screen";
 import { SocietyBillsScreen } from "@/components/admin/society-bills-screen";
 import { SocietyChartsScreen } from "@/components/admin/society-charts-screen";
-import { SocietyOverviewScreen } from "@/components/admin/society-overview-screen";
+import { SocietyOverviewScreen, type SocietyOverviewTab } from "@/components/admin/society-overview-screen";
+import { SocietyPaymentsScreen } from "@/components/admin/society-payments-screen";
+import { SocietySettingsScreen } from "@/components/admin/society-settings-screen";
+import { SocietyStructureScreen } from "@/components/admin/society-structure-screen";
+import { AssociationRequestsScreen } from "@/components/admin/association-requests-screen";
+import { MaintenanceConfigScreen } from "@/components/admin/maintenance-config-screen";
+import { AdminTransferScreen } from "@/components/admin/admin-transfer-screen";
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
 import { Card } from "@/components/common/card";
@@ -55,6 +62,7 @@ import { ErrorState } from "@/components/common/error-state";
 import { IconButton } from "@/components/common/misc";
 import { Screen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
+import { ListSkeleton } from "@/components/common/skeleton";
 import { SectionHeader } from "@/components/common/section-header";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { Sheet } from "@/components/common/sheet";
@@ -72,7 +80,7 @@ import {
   useUpdateUserRole,
 } from "@/features/admin/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import type { AdminMaintenanceRecord, AdminUser, MemberLookupUser } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import {
@@ -80,10 +88,9 @@ import {
   formatMonth,
   maintenanceStatusMeta,
 } from "@/utils/format";
-import { useEffect } from "react";
 
-type SocietyTabKey = "overview" | "ledger" | "bills" | "residents" | "bulk" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts";
-type PlatformTabKey = "dashboard" | "societies" | "payments" | "interest" | "waivers" | "reversals" | "auditLogs" | "activity" | "alerts" | "analytics" | "users" | "health" | "settings";
+type SocietyTabKey = "overview" | "ledger" | "bills" | "payments" | "residents" | "structure" | "assignments" | "maintenanceConfig" | "transfer" | "bulk" | "flatBilling" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts" | "settings";
+type PlatformTabKey = "dashboard" | "societies" | "payments" | "bills" | "interest" | "waivers" | "reversals" | "auditLogs" | "activity" | "alerts" | "analytics" | "users" | "health" | "settings";
 type TabKey = SocietyTabKey | PlatformTabKey;
 type AdminMode = "resident" | "society" | "platform";
 type StatusFilter = "all" | "open" | "paid";
@@ -91,24 +98,32 @@ type Row =
   | { kind: "maintenance"; record: AdminMaintenanceRecord }
   | { kind: "user"; user: AdminUser };
 
-const SOCIETY_TABS: { key: SocietyTabKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "ledger", label: "Maintenance" },
-  { key: "bills", label: "Bills" },
-  { key: "residents", label: "Members" },
-  { key: "bulk", label: "Bulk Billing" },
-  { key: "interest", label: "Interest" },
-  { key: "penalty", label: "Penalty" },
-  { key: "reports", label: "Reports" },
-  { key: "financialPeriods", label: "Periods" },
-  { key: "audit", label: "Audit & Notifications" },
-  { key: "charts", label: "Charts" },
+const SOCIETY_TABS: (SocietyOverviewTab & { key: SocietyTabKey })[] = [
+  { key: "overview", label: "Dashboard", icon: LayoutDashboard },
+  { key: "ledger", label: "Maintenance", icon: ReceiptText },
+  { key: "bills", label: "Bills", icon: FileText },
+  { key: "payments", label: "Payments", icon: Wallet },
+  { key: "residents", label: "Members", icon: Users },
+  { key: "structure", label: "Buildings & flats", icon: Building2 },
+  { key: "assignments", label: "Flat requests", icon: ReceiptText },
+  { key: "maintenanceConfig", label: "Maintenance rates", icon: ReceiptText },
+  { key: "transfer", label: "Transfer admin", icon: User },
+  { key: "bulk", label: "Bulk billing", icon: ReceiptText },
+  { key: "flatBilling", label: "Flat billing", icon: Home },
+  { key: "interest", label: "Interest", icon: TrendingUp },
+  { key: "penalty", label: "Penalty", icon: AlertTriangle },
+  { key: "reports", label: "Reports", icon: BarChart2 },
+  { key: "financialPeriods", label: "Periods", icon: ReceiptText },
+  { key: "audit", label: "Audit & notifications", icon: History },
+  { key: "charts", label: "Charts", icon: BarChart2 },
+  { key: "settings", label: "Settings", icon: Settings2 },
 ];
 
 const PLATFORM_TABS: { key: PlatformTabKey; label: string; icon: any }[] = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "societies", label: "Societies", icon: Building2 },
   { key: "payments", label: "Payments", icon: Wallet },
+  { key: "bills", label: "Bills", icon: FileText },
   { key: "interest", label: "Interest", icon: TrendingUp },
   { key: "waivers", label: "Waivers", icon: ShieldAlert },
   { key: "reversals", label: "Reversals", icon: RotateCcw },
@@ -147,24 +162,7 @@ export default function AdminScreen() {
   const setAdminMode = useAuthStore((state) => state.setAdminMode);
   const canManage = canManageActiveSociety(me);
   const platformAdmin = isPlatformAdmin(me);
-  const myRole = me?.activeSociety?.role;
-
-  // Auto-correct adminMode if it becomes invalid for current permissions
-  useEffect(() => {
-    if (adminMode === "society" && !canManage && !platformAdmin) {
-      setAdminMode("resident");
-    } else if (adminMode === "society" && !canManage && platformAdmin) {
-      setAdminMode("platform");
-    } else if (adminMode === "platform" && !platformAdmin) {
-      setAdminMode(canManage ? "society" : "resident");
-    }
-  }, [adminMode, canManage, platformAdmin, setAdminMode]);
-
-  const usersQuery = useAdminUsers(canManage);
-  const maintenanceQuery = useAdminMaintenance();
-  const createMutation = useCreateMaintenance();
-  const roleMutation = useUpdateUserRole();
-  const deleteMutation = useDeleteUser();
+  const myRole = getActiveMembershipRole(me);
 
   const [tab, setTab] = useState<TabKey>("overview");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -173,24 +171,40 @@ export default function AdminScreen() {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const handleModeChange = (next: AdminMode) => {
+    setTab(next === "platform" ? "dashboard" : "overview");
+    setAdminMode(next);
+  };
+
+  useEffect(() => {
+    if (me && !canManage && !platformAdmin) {
+      router.replace("/(tabs)");
+    }
+  }, [canManage, me, platformAdmin, router]);
+
+  const societyWorkspace = adminMode === "society" && canManage;
+  const usersQuery = useAdminUsers(societyWorkspace);
+  const maintenanceQuery = useAdminMaintenance(societyWorkspace);
+  const createMutation = useCreateMaintenance();
+  const roleMutation = useUpdateUserRole();
+  const deleteMutation = useDeleteUser();
+
   const societyTabs = SOCIETY_TABS;
   
   let currentTabs: { key: TabKey; label: string; icon?: any }[];
-  let defaultTab: TabKey;
   
   if (adminMode === "resident") {
     currentTabs = [];
-    defaultTab = "overview";
   } else if (adminMode === "society") {
     currentTabs = societyTabs;
-    defaultTab = "overview";
   } else {
     currentTabs = PLATFORM_TABS;
-    defaultTab = "dashboard";
   }
 
   if (currentTabs.length > 0 && !currentTabs.some((t) => t.key === tab)) {
-    setTab(defaultTab);
+    // The effect above resets the tab after a workspace change. Keep the
+    // navigation deterministic for a restored session with a stale tab.
+    currentTabs = adminMode === "platform" ? PLATFORM_TABS : societyTabs;
   }
 
   const users = useMemo(() => usersQuery.data?.members ?? [], [usersQuery.data]);
@@ -345,9 +359,12 @@ export default function AdminScreen() {
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
           <AdminModeSelector
             currentMode={adminMode}
-            onChange={setAdminMode}
+            onChange={handleModeChange}
             isSocietyAdmin={canManage}
             isPlatformAdmin={platformAdmin}
+            activeSociety={me?.activeSociety}
+            societyCount={me?.societies?.length ?? 0}
+            onOpenSocieties={() => router.push("/societies")}
           />
         </View>
         <ScrollView
@@ -451,9 +468,12 @@ export default function AdminScreen() {
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg }}>
           <AdminModeSelector
             currentMode={adminMode}
-            onChange={setAdminMode}
+            onChange={handleModeChange}
             isSocietyAdmin={canManage}
             isPlatformAdmin={platformAdmin}
+            activeSociety={me?.activeSociety}
+            societyCount={me?.societies?.length ?? 0}
+            onOpenSocieties={() => router.push("/societies")}
           />
         </View>
         <PlatformAdminScreen />
@@ -461,32 +481,7 @@ export default function AdminScreen() {
     );
   }
 
-  if (!canManage) {
-    return (
-      <Screen>
-        <ScreenHeader padded showBack title="Admin" subtitle="Society operations" onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-        {platformAdmin ? (
-          <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}>
-            <AdminModeSelector
-              currentMode={adminMode}
-              onChange={setAdminMode}
-              isSocietyAdmin={canManage}
-              isPlatformAdmin={platformAdmin}
-            />
-          </View>
-        ) : null}
-        <Card style={{ margin: spacing.xl }}>
-          <EmptyState
-            icon={ShieldAlert}
-            title="Society admin access only"
-            description="This area is limited to the owner or admins of the active society."
-            actionLabel="Go back"
-            onAction={() => router.back()}
-          />
-        </Card>
-      </Screen>
-    );
-  }
+  if (!canManage && !platformAdmin) return null;
 
   const activeError = tab === "ledger" ? maintenanceQuery.error : tab === "residents" ? usersQuery.error : null;
   const activeRefetch = tab === "ledger" ? maintenanceQuery.refetch : tab === "residents" ? usersQuery.refetch : undefined;
@@ -523,76 +518,92 @@ export default function AdminScreen() {
   };
 
   if (tab === "bulk") {
+    return <BulkBillingScreen onBack={() => setTab("overview")} />;
+  }
+
+  if (tab === "flatBilling") {
+    return <FlatBillingScreen onBack={() => setTab("overview")} />;
+  }
+
+  if (tab === "structure") {
     return (
       <Screen>
-        <BulkBillingScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
+        <SocietyStructureScreen onBack={() => setTab("overview")} onOpenRequests={() => setTab("assignments")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "assignments") {
+    return (
+      <Screen>
+        <AssociationRequestsScreen onBack={() => setTab("overview")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "maintenanceConfig") {
+    return (
+      <Screen>
+        <MaintenanceConfigScreen onBack={() => setTab("overview")} />
+      </Screen>
+    );
+  }
+
+  if (tab === "transfer") {
+    return (
+      <Screen>
+        <AdminTransferScreen onBack={() => setTab("overview")} />
       </Screen>
     );
   }
 
     if (tab === "interest") {
-    return (
-      <Screen>
-        <InterestManagementScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <InterestManagementScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "penalty") {
-    return (
-      <Screen>
-        <PenaltyManagementScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <PenaltyManagementScreen onBack={() => setTab("overview")} />;
   }
 
 
   if (tab === "reports") {
-    return (
-      <Screen>
-        <FinancialReportsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <FinancialReportsScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "financialPeriods") {
-    return (
-      <Screen>
-        <FinancialPeriodScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <FinancialPeriodScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "overview") {
     return (
-      <Screen>
-        <SocietyOverviewScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
+      <SocietyOverviewScreen
+        onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")}
+        tabs={societyTabs}
+        onNavigate={(next) => setTab(next as SocietyTabKey)}
+        currentMode={adminMode}
+        onModeChange={handleModeChange}
+      />
     );
   }
 
   if (tab === "bills") {
-    return (
-      <Screen>
-        <SocietyBillsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <SocietyBillsScreen onBack={() => setTab("overview")} onCreate={() => setTab("bulk")} />;
+  }
+
+  if (tab === "payments") {
+    return <SocietyPaymentsScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "audit") {
-    return (
-      <Screen>
-        <SocietyAuditScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <SocietyAuditScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "charts") {
-    return (
-      <Screen>
-        <SocietyChartsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)")} />
-      </Screen>
-    );
+    return <SocietyChartsScreen onBack={() => setTab("overview")} />;
+  }
+
+  if (tab === "settings") {
+    return <SocietySettingsScreen onBack={() => setTab("overview")} />;
   }
 
   return (
@@ -643,7 +654,7 @@ export default function AdminScreen() {
       renderItem={renderItem}
       compactCurrency={compactCurrency}
       platformAdmin={platformAdmin}
-      setAdminMode={setAdminMode}
+      setAdminMode={handleModeChange}
       adminMode={adminMode}
     />
   );
@@ -759,6 +770,9 @@ function SocietyAdminContent({
           onChange={setAdminMode}
           isSocietyAdmin={canManage}
           isPlatformAdmin={platformAdmin}
+          activeSociety={me?.activeSociety}
+          societyCount={me?.societies?.length ?? 0}
+          onOpenSocieties={() => router.push("/societies")}
         />
       </View>
 
@@ -827,12 +841,12 @@ function SocietyAdminContent({
             <AlertBanner tone="info" message={notice} onDismiss={() => setNotice(null)} />
           )}
 
-          {(activeError || loading) && (
+          {activeError ? (
             <ErrorState
-              message={activeError ? errorMessage(activeError) : "An error occurred"}
+              message={errorMessage(activeError)}
               onRetry={activeRefetch}
             />
-          )}
+          ) : loading ? <ListSkeleton filter rows={4} /> : null}
 
           {tab === "ledger" && ledgerMode === "grid" ? (
             <View style={{ gap: spacing.md }}>

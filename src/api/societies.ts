@@ -13,7 +13,20 @@ import type {
   SocietyListItem,
   SocietyMember,
   SocietySummary,
+  SocietyBuilding,
+  AssociationRelationship,
 } from "@/types/api";
+
+export type JoinSocietyResult = {
+  society: SocietySummary;
+  pendingApproval?: boolean;
+  request?: { _id: string; flatId: string; status: string };
+};
+
+export type JoinSocietyPreview = {
+  society: { _id: string; name: string; slug: string };
+  hierarchy: SocietyBuilding[];
+};
 
 export async function getSocieties(): Promise<{
   societies: SocietySummary[];
@@ -40,13 +53,20 @@ export async function createSociety(input: {
   return response.data.society;
 }
 
-export async function joinSociety(inviteCode: string): Promise<SocietySummary> {
-  const response = await api.post<ApiEnvelope<{ society: SocietySummary }>>(
+export async function getJoinSocietyPreview(inviteCode: string): Promise<JoinSocietyPreview> {
+  const response = await api.get<ApiEnvelope<JoinSocietyPreview>>("/societies/join", {
+    params: { inviteCode: inviteCode.trim().toUpperCase() },
+  });
+  return response.data;
+}
+
+export async function joinSociety(input: { inviteCode: string; flatId: string; relationship: AssociationRelationship }): Promise<JoinSocietyResult> {
+  const response = await api.post<ApiEnvelope<JoinSocietyResult>>(
     "/societies/join",
-    { inviteCode }
+    input
   );
 
-  return response.data.society;
+  return response.data;
 }
 
 export async function switchSociety(societyId: string): Promise<string> {
@@ -69,6 +89,21 @@ export async function getCurrentSociety(): Promise<{
   return {
     society: response.data.society,
     canManage: response.data.canManage ?? false,
+  };
+}
+
+export async function updateCurrentSociety(input: {
+  name?: string;
+  address?: string;
+  monthlyMaintenance?: number;
+}): Promise<{ society: CurrentSociety; canManage: boolean }> {
+  const response = await api.patch<
+    ApiEnvelope<{ society: CurrentSociety; canManage?: boolean }>
+  >("/societies/current", input);
+
+  return {
+    society: response.data.society,
+    canManage: response.data.canManage ?? true,
   };
 }
 

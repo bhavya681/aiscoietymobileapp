@@ -345,18 +345,18 @@ export const fonts = {
 } as const;
 
 export const type = {
-  display: { fontSize: 30, lineHeight: 36, letterSpacing: -0.9 },
-  title: { fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
-  heading: { fontSize: 19, lineHeight: 25, letterSpacing: -0.3 },
-  body: { fontSize: 15, lineHeight: 22, letterSpacing: -0.1 },
-  bodySmall: { fontSize: 13, lineHeight: 19 },
-  label: { fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
-  caption: { fontSize: 11, lineHeight: 15 },
-  micro: { fontSize: 10, lineHeight: 13, letterSpacing: 0.4 },
+  display: { fontSize: 28, lineHeight: 34, letterSpacing: -0.8 },
+  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.5 },
+  heading: { fontSize: 18, lineHeight: 23, letterSpacing: -0.25 },
+  body: { fontSize: 14, lineHeight: 20, letterSpacing: -0.05 },
+  bodySmall: { fontSize: 12, lineHeight: 17 },
+  label: { fontSize: 11, lineHeight: 15, letterSpacing: 0.1 },
+  caption: { fontSize: 10, lineHeight: 14 },
+  micro: { fontSize: 9, lineHeight: 12, letterSpacing: 0.35 },
   monoLabel: {
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 1.2,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 1.05,
     fontFamily: fonts.mono,
   },
 } as const;

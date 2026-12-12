@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
+import { JoinSocietyPicker, type JoinSocietySelection } from "@/components/society/join-society-picker";
 import { AppText } from "@/components/common/app-text";
 import { Badge } from "@/components/common/badge";
 import { Button } from "@/components/common/button";
@@ -52,6 +53,10 @@ export default function SocietiesScreen() {
   }
 
   const switchTo = async (society: SocietySummary) => {
+    if (society.status === "invited") {
+      setError("This society is waiting for admin approval before it can be opened.");
+      return;
+    }
     if (society._id === activeId || busyId) {
       return;
     }
@@ -91,6 +96,7 @@ export default function SocietiesScreen() {
       <View style={{ gap: spacing.sm }}>
         {societies.map((society) => {
           const active = society._id === activeId;
+          const pending = society.status === "invited";
           const busy = busyId === society._id;
 
           return (
@@ -100,7 +106,7 @@ export default function SocietiesScreen() {
               accessibilityLabel={`${society.name}${
                 active ? ", active society" : ", switch society"
               }`}
-              disabled={busyId !== null}
+              disabled={busyId !== null || pending}
               onPress={() => void switchTo(society)}
               style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
             >
@@ -136,8 +142,8 @@ export default function SocietiesScreen() {
                   </AppText>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Badge
-                      label={membershipRoleLabel(society.role)}
-                      tone={society.role === "resident" ? "neutral" : "info"}
+                      label={pending ? "Pending approval" : membershipRoleLabel(society.role)}
+                      tone={pending ? "warning" : society.role === "resident" ? "neutral" : "info"}
                       dot={false}
                     />
                     {society.flat ? (
@@ -148,7 +154,9 @@ export default function SocietiesScreen() {
                   </View>
                 </View>
 
-                {active ? (
+                {pending ? (
+                  <AppText variant="micro" color={colors.warning} weight="700">Waiting</AppText>
+                ) : active ? (
                   <View
                     style={{
                       flexDirection: "row",
@@ -301,7 +309,7 @@ function AddSocietySheet({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { colors, spacing } = useAppTheme();
+  const { spacing } = useAppTheme();
   const createAndActivate = useAuthStore((s) => s.createAndActivateSociety);
   const joinAndActivate = useAuthStore((s) => s.joinAndActivateSociety);
 
@@ -309,6 +317,7 @@ function AddSocietySheet({
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [joinSelection, setJoinSelection] = useState<JoinSocietySelection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -354,9 +363,16 @@ function AddSocietySheet({
           );
         }
       } else {
-        await joinAndActivate(inviteCode.trim().toUpperCase());
+        if (!joinSelection) {
+          setError("Find your society and select a building, wing, flat and relationship.");
+          return;
+        }
+        const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), ...joinSelection });
         setInviteCode("");
         onClose();
+        if (result.pendingApproval) {
+          Alert.alert("Request submitted", "Your society admin must approve your flat assignment before you can access this society.");
+        }
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -403,17 +419,7 @@ function AddSocietySheet({
         </View>
       ) : (
         <View style={{ gap: spacing.md }}>
-          <TextField
-            label="Invite code"
-            icon={KeyRound}
-            value={inviteCode}
-            onChangeText={(text) => setInviteCode(text.toUpperCase())}
-            autoCapitalize="characters"
-            placeholder="A1B2C3D4"
-          />
-          <AppText variant="caption" color={colors.mutedForeground}>
-            Ask your society admin for the invite code.
-          </AppText>
+          <JoinSocietyPicker inviteCode={inviteCode} onInviteCodeChange={setInviteCode} onSelectionChange={setJoinSelection} />
         </View>
       )}
 

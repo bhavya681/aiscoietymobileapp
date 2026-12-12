@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   generateBills,
+  getBills,
   getBill,
+  updateBill,
   getInterestConfigs,
   createInterestConfig,
   previewInterest,
@@ -18,10 +20,12 @@ import {
   getPenaltyCharges,
 } from "@/api/billing";
 import type { GenerateBillsInput } from "@/types/api";
+import { useAuthStore } from "@/store/auth-store";
 
 export const billingKeys = {
   all: ["billing"] as const,
   generate: ["billing", "generate"] as const,
+  list: (params?: unknown, societyId?: string | null) => ["billing", "list", params, societyId ?? null] as const,
   bill: (id: string) => ["billing", "bill", id] as const,
   interest: {
     all: ["billing", "interest"] as const,
@@ -51,12 +55,42 @@ export function useGenerateBills() {
   });
 }
 
+export function useSocietyBills(
+  params?: Parameters<typeof getBills>[0],
+  enabled = true
+) {
+  const activeSocietyId = useAuthStore((state) => state.user?.activeSocietyId ?? state.user?.activeSociety?._id ?? null);
+
+  return useQuery({
+    queryKey: billingKeys.list(params, activeSocietyId),
+    queryFn: () => getBills({ ...params, all: true }),
+    staleTime: 30 * 1000,
+    enabled,
+  });
+}
+
 export function useBill(billId: string | undefined) {
   return useQuery({
     queryKey: billingKeys.bill(billId ?? "unknown"),
     queryFn: () => getBill(billId as string),
     enabled: Boolean(billId),
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useUpdateBill() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ billId, input }: { billId: string; input: Parameters<typeof updateBill>[1] }) =>
+      updateBill(billId, input),
+    onSuccess: (_bill, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["billing", "list"] });
+      queryClient.invalidateQueries({ queryKey: billingKeys.bill(variables.billId) });
+      queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+      queryClient.invalidateQueries({ queryKey: ["platform"] });
+    },
   });
 }
 

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import {
   Bell,
+  Home,
   History,
   MessageCircle,
   UserRound,
@@ -67,6 +68,13 @@ export default function HomeScreen() {
   const setAdminMode = useAuthStore((state) => state.setAdminMode);
   const refreshProfile = useAuthStore((state) => state.refreshProfile);
 
+  const handleWorkspaceChange = (next: Parameters<typeof setAdminMode>[0]) => {
+    setAdminMode(next);
+    if (next !== "resident") {
+      router.push("/admin");
+    }
+  };
+
   const pendingQuery = usePendingMaintenance();
   const historyQuery = useMaintenanceHistory();
   const unreadNotifications = useUnreadNotificationCount();
@@ -119,6 +127,7 @@ export default function HomeScreen() {
   const actions: QuickAction[] = [
     { key: "pay", label: "Pay maintenance", icon: Wallet, onPress: () => router.push("/(tabs)/maintenance") },
     { key: "history", label: "Payment history", icon: History, onPress: () => router.push("/(tabs)/payments") },
+    { key: "flats", label: "My flats", icon: Home, onPress: () => router.push("/my-flats") },
     { key: "chat", label: "Society chat", icon: MessageCircle, onPress: () => router.push("/(tabs)/society-chat") },
     { key: "profile", label: "Profile & settings", icon: UserRound, onPress: () => router.push("/(tabs)/profile") },
   ];
@@ -183,9 +192,12 @@ export default function HomeScreen() {
           <Card style={{ padding: spacing.md, gap: spacing.md }}>
             <AdminModeSelector
               currentMode={adminMode}
-              onChange={setAdminMode}
+              onChange={handleWorkspaceChange}
               isSocietyAdmin={canManageActiveSociety(user)}
               isPlatformAdmin={isPlatformAdmin(user)}
+              activeSociety={user?.activeSociety}
+              societyCount={user?.societies?.length ?? 0}
+              onOpenSocieties={() => router.push("/societies")}
             />
           </Card>
           <AdminBanner onPress={() => router.push("/admin")} />

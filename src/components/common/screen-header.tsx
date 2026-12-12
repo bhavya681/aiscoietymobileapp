@@ -29,100 +29,94 @@ export function ScreenHeader({
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
 
+  const backButton = showBack ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Go back"
+      onPress={() => {
+        if (onBack) {
+          onBack();
+        } else if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/(tabs)");
+        }
+      }}
+      hitSlop={10}
+      style={({ pressed }) => [
+        styles.backButton,
+        {
+          backgroundColor: colors.muted,
+          borderColor: colors.border,
+          borderRadius: radius.md,
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
+    >
+      <ChevronLeft size={18} color={colors.foreground} strokeWidth={2.3} />
+    </Pressable>
+  ) : null;
+
+  const actions = right ? (
+    <View style={{ flexShrink: 0, marginLeft: spacing.xs }}>{right}</View>
+  ) : null;
+
+  const titleBlock = (
+    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      {eyebrow ? (
+        <AppText
+          variant="monoLabel"
+          color={colors.mutedForeground}
+          style={{ textTransform: "uppercase", fontSize: 9, lineHeight: 12 }}
+        >
+          {eyebrow}
+        </AppText>
+      ) : null}
+      <AppText
+        variant="heading"
+        weight="700"
+        numberOfLines={1}
+        style={{ fontSize: compact ? 16 : 17, lineHeight: 22 }}
+      >
+        {title}
+      </AppText>
+    </View>
+  );
+
+  const subtitleBlock = subtitle ? (
+    <AppText
+      variant="bodySmall"
+      color={colors.mutedForeground}
+      numberOfLines={1}
+      ellipsizeMode="tail"
+      style={{
+        fontSize: 11,
+        lineHeight: 15,
+        marginTop: 3,
+        marginLeft: showBack ? 34 + spacing.sm : 0,
+      }}
+    >
+      {subtitle}
+    </AppText>
+  ) : null;
+
   return (
     <View
       style={[
         styles.container,
         {
           paddingHorizontal: padded ? spacing.xl : 0,
-          paddingTop: compact ? spacing.sm : spacing.md,
-          paddingBottom: spacing.md,
-          gap: spacing.md,
+          paddingTop: compact ? spacing.xs : spacing.sm,
+          paddingBottom: spacing.sm,
         },
       ]}
     >
-      {showBack ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={() => {
-              if (onBack) {
-                onBack();
-              } else if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/(tabs)");
-              }
-            }}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.backButton,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: radius.pill,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <ChevronLeft size={20} color={colors.foreground} strokeWidth={2.2} />
-          </Pressable>
-          <View style={{ flex: 1, gap: 2 }}>
-            {eyebrow ? (
-              <AppText
-                variant="monoLabel"
-                color={colors.mutedForeground}
-                style={{ textTransform: "uppercase" }}
-              >
-                {eyebrow}
-              </AppText>
-            ) : null}
-            <AppText
-              variant={compact ? "heading" : "title"}
-              numberOfLines={2}
-            >
-              {title}
-            </AppText>
-            {subtitle ? (
-              <AppText variant="bodySmall" color={colors.mutedForeground}>
-                {subtitle}
-              </AppText>
-            ) : null}
-          </View>
-          {right}
-        </View>
-      ) : right ? (
-        <View style={styles.rowBetween}>
-          <View style={{ flex: 1 }}>{null}</View>
-          {right}
-        </View>
-      ) : null}
-
-      {!showBack ? (
-        <View style={{ gap: 4 }}>
-          {eyebrow ? (
-            <AppText
-              variant="monoLabel"
-              color={colors.mutedForeground}
-              style={{ textTransform: "uppercase" }}
-            >
-              {eyebrow}
-            </AppText>
-          ) : null}
-          <AppText
-            variant={compact ? "heading" : "title"}
-            numberOfLines={2}
-          >
-            {title}
-          </AppText>
-          {subtitle ? (
-            <AppText variant="bodySmall" color={colors.mutedForeground}>
-              {subtitle}
-            </AppText>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        {backButton}
+        {titleBlock}
+        {actions}
+      </View>
+      {subtitleBlock}
     </View>
   );
 }
@@ -131,19 +125,9 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  rowBetween: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
   backButton: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",

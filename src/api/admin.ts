@@ -8,6 +8,7 @@ import type {
   MaintenanceRecord,
   MembershipRole,
   SocietyMember,
+  SocietyPaymentsResponse,
   UpdateRoleResponse,
   UsersResponse,
 } from "@/types/api";
@@ -47,6 +48,22 @@ export async function getAdminMaintenance(): Promise<
   return response.data.maintenance ?? [];
 }
 
+export async function getAdminPayments(params?: {
+  status?: string;
+  paymentMethod?: string;
+  reference?: string;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  limit?: number;
+}): Promise<SocietyPaymentsResponse> {
+  const response = await api.get<ApiEnvelope<SocietyPaymentsResponse>>(
+    "/admin/payments",
+    { params }
+  );
+  return response.data;
+}
+
 export async function createMaintenance(input: {
   userId: string;
   amount: number;
@@ -57,6 +74,17 @@ export async function createMaintenance(input: {
     input
   );
 
+  return response.data.maintenance;
+}
+
+export async function updateAdminMaintenance(
+  id: string,
+  input: { amount?: number; pendingAmount?: number; dueDate?: string; status?: "pending" | "paid" | "overdue"; paymentMethod?: string }
+): Promise<MaintenanceRecord> {
+  const response = await api.patch<ApiEnvelope<{ maintenance: MaintenanceRecord }>>(
+    `/admin/maintenance/${id}`,
+    input
+  );
   return response.data.maintenance;
 }
 

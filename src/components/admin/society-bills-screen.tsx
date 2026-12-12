@@ -1,9 +1,11 @@
-﻿import { FileText, Filter, Search, Download, AlertTriangle, CheckCircle2, Clock } from "lucide-react-native";
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FileText, Search, Download, Edit3, Plus, AlertTriangle, CheckCircle2, Clock } from "lucide-react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 
 import { AppText } from "@/components/common/app-text";
+import { BillEditSheet, type BillEditTarget } from "@/components/admin/bill-edit-sheet";
+import { MaintenanceEditSheet, type MaintenanceEditTarget } from "@/components/admin/maintenance-edit-sheet";
 import { Button } from "@/components/common/button";
 import { Card } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
@@ -13,86 +15,105 @@ import { ScreenHeader } from "@/components/common/screen-header";
 import { SectionHeader } from "@/components/common/section-header";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { TextField } from "@/components/common/text-field";
+import { SkeletonList } from "@/components/common/skeleton";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { useAdminMaintenance } from "@/features/admin/queries";
-import type { AdminMaintenanceRecord } from "@/types/api";
+import { useSocietyBills } from "@/features/billing/queries";
+import { useAdminUsers } from "@/features/admin/queries";
+import type { Bill, BillStatus } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
-import { formatCurrency, formatMonth, maintenanceStatusMeta } from "@/utils/format";
+import { formatCurrency, formatMonth } from "@/utils/format";
 import { getAuthToken } from "@/api/client";
 import { downloadInvoicePdf } from "@/utils/pdf";
 
-type BillStatus = "all" | "open" | "paid" | "overdue";
+type BillFilterStatus = "all" | "open" | "paid" | "overdue";
+type SocietyBill = Bill & { source?: "bill" | "maintenance" };
 
-const STATUS_FILTERS: { key: BillStatus; label: string }[] = [
+const STATUS_FILTERS: { key: BillFilterStatus; label: string }[] = [
   { key: "all", label: "All" },
   { key: "open", label: "Open" },
   { key: "paid", label: "Paid" },
   { key: "overdue", label: "Overdue" },
 ];
 
-function recordResidentName(record: AdminMaintenanceRecord): string {
-  if (typeof record.userId !== "string") {
-    return record.userId.name || record.userId.email || "Resident";
-  }
-  return "Resident";
+function billStatusMeta(status: BillStatus) {
+  if (status === "paid") return { label: "Paid", tone: "success" as const };
+  if (status === "overdue") return { label: "Overdue", tone: "danger" as const };
+  if (status === "partially_paid") return { label: "Partially paid", tone: "warning" as const };
+  if (status === "cancelled") return { label: "Cancelled", tone: "neutral" as const };
+  if (status === "draft") return { label: "Draft", tone: "neutral" as const };
+  return { label: "Issued", tone: "info" as const };
 }
 
-function recordFlat(record: AdminMaintenanceRecord): string | undefined {
-  if (typeof record.userId !== "string") return record.userId.address;
-  return undefined;
-}
-
-export function SocietyBillsScreen({ onBack }: { onBack: () => void }) {
+export function SocietyBillsScreen({ onBack, onCreate }: { onBack: () => void; onCreate?: () => void }) {
   const { colors, spacing, radius } = useAppTheme();
   const router = useRouter();
-  const [status, setStatus] = useState<BillStatus>("all");
+  const [status, setStatus] = useState<BillFilterStatus>("all");
   const [search, setSearch] = useState("");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<BillEditTarget | null>(null);
+  const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceEditTarget | null>(null);
 
-  const maintenanceQuery = useAdminMaintenance();
+  const billsQuery = useSocietyBills();
+  const membersQuery = useAdminUsers();
 
-  const records = maintenanceQuery.data ?? [];
+  const records = (billsQuery.data?.bills ?? []) as SocietyBill[];
+  const memberNames = new Map((membersQuery.data?.members ?? []).map((member) => [member._id, member.name]));
   const query = search.trim().toLowerCase();
 
   const filteredRecords = records.filter((record) => {
-    if (status !== "all" && record.status !== status) return false;
+    if (status === "paid" && record.status !== "paid") return false;
+    if (status === "overdue" && record.status !== "overdue") return false;
+    if (status === "open" && (record.status === "paid" || record.status === "cancelled")) return false;
     if (query) {
-      const haystack = [recordResidentName(record), recordFlat(record) ?? "", formatMonth(record.dueDate)].join(" ").toLowerCase();
+      const haystack = [record.billNumber, record.flat ?? "", record.billingPeriod, record.userId, memberNames.get(record.userId) ?? ""].join(" ").toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
   });
 
   const stats = {
-    total: records.reduce((sum, b) => sum + b.monthlyAmount, 0),
-    collected: records.filter((b) => b.status === "paid").reduce((sum, b) => sum + b.monthlyAmount, 0),
-    outstanding: records.filter((b) => b.status !== "paid").reduce((sum, b) => sum + b.pendingAmount, 0),
+    total: records.reduce((sum, b) => sum + (b.totalPayablePaise ?? b.principalPaise), 0) / 100,
+    collected: records.reduce((sum, b) => sum + Math.max(0, (b.totalPayablePaise ?? b.principalPaise) - b.outstandingPaise), 0) / 100,
+    outstanding: records.reduce((sum, b) => sum + b.outstandingPaise, 0) / 100,
     overdue: records.filter((b) => b.status === "overdue").length,
   };
 
-  const onRefresh = async () => {
-    try {
-      await maintenanceQuery.refetch();
-    } finally {
-    }
+  const onRefresh = () => {
+    void billsQuery.refetch();
   };
 
-  const handleView = (record: AdminMaintenanceRecord) => {
-    router.push(`/invoice/${record._id}`);
+  const handleView = (bill: SocietyBill) => {
+    router.push(`/invoice/${bill._id}`);
   };
 
-  const handleDownload = async (record: AdminMaintenanceRecord) => {
-    setDownloadingId(record._id);
+  const handleDownload = async (bill: SocietyBill) => {
+    setDownloadingId(bill._id);
     try {
-      await downloadInvoicePdf(record._id, getAuthToken());
+      await downloadInvoicePdf(bill._id, getAuthToken());
     } finally {
       setDownloadingId(null);
     }
   };
 
-  const loading = maintenanceQuery.isLoading && maintenanceQuery.data === undefined;
-  const error = maintenanceQuery.isError;
-  const fetching = maintenanceQuery.isFetching;
+  const handleEdit = (bill: SocietyBill) => {
+    if (bill.status === "paid") return;
+    if (bill.source === "maintenance") {
+      setEditingMaintenance({ maintenanceId: bill._id, amount: bill.principalPaise / 100, dueDate: bill.dueDate, status: bill.status === "overdue" ? "overdue" : "pending" });
+      return;
+    }
+    setEditing({
+      billId: bill._id,
+      billNumber: bill.billNumber || `Bill · ${bill.billingPeriod}`,
+      amount: bill.principalPaise / 100,
+      dueDate: bill.dueDate,
+      reason: bill.reason,
+      status: bill.status,
+    });
+  };
+
+  const loading = billsQuery.isLoading && billsQuery.data === undefined;
+  const error = billsQuery.isError;
+  const fetching = billsQuery.isFetching;
 
   const s = StyleSheet.create({
     summaryRow: {
@@ -146,14 +167,10 @@ export function SocietyBillsScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
-      <ScreenHeader padded showBack title="Bills" subtitle="Maintenance bills for this society" onBack={onBack} />
+      <ScreenHeader padded showBack title="Bills" subtitle="Maintenance bills for this society" onBack={onBack} right={onCreate ? <Button label="Create" icon={Plus} size="sm" fullWidth={false} onPress={onCreate} /> : undefined} />
       <View style={{ flex: 1 }}>
         {loading ? (
-          <View style={{ padding: spacing.xl, gap: spacing.lg }}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={{ height: 100, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} />
-            ))}
-          </View>
+          <View style={{ padding: spacing.xl }}><SkeletonList count={4} height={118} /></View>
         ) : error ? (
           <View style={{ padding: spacing.xl }}>
             <Card>
@@ -193,7 +210,6 @@ export function SocietyBillsScreen({ onBack }: { onBack: () => void }) {
                 icon={Search}
                 style={{ flex: 1 }}
               />
-              <Button label="Filter" variant="outline" icon={Filter} onPress={() => {}} />
             </View>
 
             <SegmentedControl options={STATUS_FILTERS} value={status} onChange={setStatus} />
@@ -207,22 +223,35 @@ export function SocietyBillsScreen({ onBack }: { onBack: () => void }) {
                 />
               </Card>
             ) : (
-              <FlatList
-                data={filteredRecords}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => <BillRow bill={item} colors={colors} spacing={spacing} radius={radius} s={s} onView={handleView} onDownload={handleDownload} downloading={downloadingId === item._id} />}
-                contentContainerStyle={{ paddingBottom: spacing.xl }}
-              />
+              <View style={{ gap: spacing.md }}>
+                {filteredRecords.map((item) => (
+                  <BillRow
+                    key={item._id}
+                    bill={item}
+                    residentName={memberNames.get(item.userId)}
+                    colors={colors}
+                    spacing={spacing}
+                    radius={radius}
+                    s={s}
+                    onView={handleView}
+                    onEdit={handleEdit}
+                    onDownload={handleDownload}
+                    downloading={downloadingId === item._id}
+                  />
+                ))}
+              </View>
             )}
           </ScrollView>
         )}
       </View>
+      <BillEditSheet key={editing?.billId ?? "closed"} target={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
+      <MaintenanceEditSheet key={editingMaintenance?.maintenanceId ?? "maintenance-closed"} target={editingMaintenance} onClose={() => setEditingMaintenance(null)} onSaved={() => setEditingMaintenance(null)} />
     </Screen>
   );
 }
 
-function BillRow({ bill, colors, spacing, radius, s, onView, onDownload, downloading }: { bill: AdminMaintenanceRecord; colors: any; spacing: any; radius: any; s: any; onView: (record: AdminMaintenanceRecord) => void; onDownload: (record: AdminMaintenanceRecord) => void; downloading: boolean }) {
-  const statusMeta = maintenanceStatusMeta(bill.status);
+function BillRow({ bill, residentName, colors, spacing, radius, s, onView, onEdit, onDownload, downloading }: { bill: SocietyBill; residentName?: string; colors: any; spacing: any; radius: any; s: any; onView: (record: SocietyBill) => void; onEdit: (record: SocietyBill) => void; onDownload: (record: SocietyBill) => void; downloading: boolean }) {
+  const statusMeta = billStatusMeta(bill.status);
   const toneColors: Record<string, { color: string; bg: string }> = {
     success: { color: colors.success, bg: colors.successSoft },
     danger: { color: colors.destructive, bg: colors.destructiveSoft },
@@ -237,9 +266,9 @@ function BillRow({ bill, colors, spacing, radius, s, onView, onDownload, downloa
     <Card style={s.billCard}>
       <View style={s.billHeader}>
         <View style={s.billMember}>
-          <AppText variant="bodySmall" weight="600" color={colors.foreground}>{recordResidentName(bill)}</AppText>
+          <AppText variant="bodySmall" weight="600" color={colors.foreground}>{residentName ?? (bill.flat ? `Flat ${bill.flat}` : "Resident bill")}</AppText>
           <AppText variant="caption" color={colors.mutedForeground}>
-            {recordFlat(bill) ?? ""} Â· {formatMonth(bill.dueDate)}
+            {bill.billNumber || bill.billingPeriod || "Maintenance bill"} · {formatMonth(bill.dueDate)}
           </AppText>
         </View>
         <View style={[{ backgroundColor: tone.bg }, s.statusBadge]}>
@@ -249,21 +278,22 @@ function BillRow({ bill, colors, spacing, radius, s, onView, onDownload, downloa
       <View style={s.billDetails}>
         <View style={s.detailItem}>
           <AppText variant="micro" color={colors.mutedForeground} weight="600">Amount</AppText>
-          <AppText variant="bodySmall" weight="700" color={colors.foreground}>{formatCurrency(bill.monthlyAmount / 100)}</AppText>
+          <AppText variant="bodySmall" weight="700" color={colors.foreground}>{formatCurrency(bill.principalPaise / 100)}</AppText>
         </View>
         <View style={s.detailItem}>
           <AppText variant="micro" color={colors.mutedForeground} weight="600">Due Date</AppText>
           <AppText variant="bodySmall" weight="600" color={colors.foreground}>{formatMonth(bill.dueDate)}</AppText>
         </View>
         <View style={s.detailItem}>
-          <AppText variant="micro" color={colors.mutedForeground} weight="600">{isPaid ? "Paid On" : "Status"}</AppText>
+          <AppText variant="micro" color={colors.mutedForeground} weight="600">Outstanding</AppText>
           <AppText variant="bodySmall" weight="600" color={isPaid ? colors.success : colors.mutedForeground}>
-            {isPaid && bill.paidAt ? formatMonth(bill.paidAt) : statusMeta.label}
+            {formatCurrency(bill.outstandingPaise / 100)}
           </AppText>
         </View>
       </View>
       <View style={s.billActions}>
         <Button label="View" variant="ghost" size="sm" icon={FileText} onPress={() => onView(bill)} />
+        {!isPaid ? <Button label="Edit" variant="ghost" size="sm" icon={Edit3} onPress={() => onEdit(bill)} /> : null}
         <Button label="Download" variant="ghost" size="sm" icon={Download} onPress={() => onDownload(bill)} loading={downloading} />
       </View>
     </Card>

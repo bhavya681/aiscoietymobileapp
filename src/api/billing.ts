@@ -12,7 +12,17 @@ import type {
   InterestReversalInput,
   PenaltyConfig,
   PenaltyCharge,
+  GenerateFlatBillsInput,
+  GenerateFlatBillsResponse,
 } from "@/types/api";
+
+export async function generateFlatBills(input: GenerateFlatBillsInput): Promise<GenerateFlatBillsResponse> {
+  const response = await api.post<ApiEnvelope<GenerateFlatBillsResponse>>(
+    "/billing/generate-flats",
+    input
+  );
+  return response.data;
+}
 
 export async function getBills(params?: {
   all?: boolean | string;

@@ -1,89 +1,115 @@
-﻿import { Building2, Clock, Users, Wallet, FileText, AlertTriangle, TrendingUp, History, Activity, ChevronRight } from "lucide-react-native";
-import { ScrollView, StyleSheet, View } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
+import {
+  Activity,
+  BarChart3,
+  Building2,
+  ClipboardList,
+  FileText,
+  History,
+  Settings2,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { AlertBanner } from "@/components/common/alert-banner";
+import { AdminNavigation } from "@/components/admin/admin-navigation";
+import { AdminModeSelector } from "@/components/admin/admin-mode-selector";
 import { AppText } from "@/components/common/app-text";
 import { Badge } from "@/components/common/badge";
-import { Button } from "@/components/common/button";
 import { Card } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
-import { MetricTile } from "@/components/dashboard/metric-tile";
 import { Screen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { SectionHeader } from "@/components/common/section-header";
+import { Skeleton, SkeletonList } from "@/components/common/skeleton";
+import { MetricTile } from "@/components/dashboard/metric-tile";
 import { useAdminCharts, useAdminSummary, useFinancialSummary } from "@/features/admin/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, useAuthStore } from "@/store/auth-store";
+import type { AdminMode } from "@/store/auth-store";
+import { canManageActiveSociety, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import { errorMessage } from "@/utils/errors";
-import { formatCurrency, formatDate } from "@/utils/format";
+import { formatCurrency } from "@/utils/format";
 
-function moneyValue(value: unknown): { rupees: number; isString: boolean } {
-  if (typeof value === "string") return { rupees: 0, isString: true };
-  if (typeof value === "number" && Number.isFinite(value)) return { rupees: value / 100, isString: false };
-  return { rupees: 0, isString: false };
+export type SocietyOverviewTab = {
+  key: string;
+  label: string;
+  icon?: LucideIcon;
+};
+
+type SocietyOverviewProps = {
+  onBack: () => void;
+  tabs?: SocietyOverviewTab[];
+  onNavigate?: (key: string) => void;
+  currentMode?: AdminMode;
+  onModeChange?: (mode: AdminMode) => void;
+};
+
+const DEFAULT_TABS: SocietyOverviewTab[] = [
+  { key: "overview", label: "Dashboard", icon: Building2 },
+  { key: "residents", label: "Members", icon: Users },
+  { key: "bills", label: "Bills", icon: FileText },
+  { key: "payments", label: "Payments", icon: Wallet },
+  { key: "structure", label: "Buildings & flats", icon: Building2 },
+  { key: "assignments", label: "Assignment requests", icon: ClipboardList },
+  { key: "reports", label: "Reports", icon: BarChart3 },
+  { key: "audit", label: "Audit", icon: History },
+  { key: "settings", label: "Settings", icon: Settings2 },
+];
+
+function money(value: unknown): string {
+  const amount = typeof value === "number" ? value : Number(value ?? 0);
+  return formatCurrency(Number.isFinite(amount) ? amount / 100 : 0);
 }
 
-function displayMoney(value: unknown, fallback = "\u20B9\u2014"): string {
-  const m = moneyValue(value);
-  if (m.isString) return String(value);
-  return m.rupees === 0 && value === undefined ? fallback : formatCurrency(m.rupees);
+function getMetric(data: Record<string, any>, keys: string[]): number {
+  for (const key of keys) {
+    const value = data[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return 0;
 }
 
-export function SocietyOverviewScreen({ onBack }: { onBack: () => void }) {
+export function SocietyOverviewScreen({
+  onBack,
+  tabs = DEFAULT_TABS,
+  onNavigate,
+  currentMode = "society",
+  onModeChange,
+}: SocietyOverviewProps) {
   const { colors, spacing, radius } = useAppTheme();
   const me = useAuthStore((state) => state.user);
   const canManage = canManageActiveSociety(me);
-
+  const platformAdmin = isPlatformAdmin(me);
+  const membershipRole = getActiveMembershipRole(me);
   const summary = useFinancialSummary();
   const charts = useAdminCharts();
   const adminSummary = useAdminSummary();
 
   const loading = summary.isLoading || charts.isLoading || adminSummary.isLoading;
   const error = summary.error || charts.error || adminSummary.error;
-  const data = summary.data ?? {};
-  const chartData = charts.data ?? {};
-  const adminData = adminSummary.data ?? {};
+  const data = (summary.data ?? {}) as Record<string, any>;
+  const adminData = (adminSummary.data ?? {}) as Record<string, any>;
+  const chartData = (charts.data ?? {}) as Record<string, any>;
 
-  const totalMembers =
-    adminData.members ?? data.totalMembers ?? data.members ?? data.activeMembers ?? 0;
-  const totalBills = adminData.bills?.total ?? data.totalBills ?? data.bills ?? data.billsIssued ?? 0;
-  const totalBilled = displayMoney(
-    adminData.bills?.billedPaise ?? data.totalBilled ?? data.totalBilledPaise ?? data.billed ?? 0
-  );
-  const totalCollected = displayMoney(
-    adminData.bills?.collectedPaise ?? data.totalCollected ?? data.totalCollectedPaise ?? data.collected ?? 0
-  );
-  const totalOutstanding = displayMoney(
-    adminData.bills?.outstandingPaise ?? data.totalOutstanding ?? data.totalOutstandingPaise ?? data.outstanding ?? 0
-  );
-  const collectionRate =
-    (adminData.bills?.billedPaise && adminData.bills?.collectedPaise
-      ? (adminData.bills.collectedPaise / adminData.bills.billedPaise) * 100
-      : 0) ||
-    (data.collectionRate ??
-      data.collectionPercentage ??
-      data.collectionRatePercent ??
-      0);
-
-  const chartList: Array<{ period: string; billed: number; collected: number; outstanding: number }> =
-    Array.isArray(chartData?.points) ? chartData.points : Array.isArray(chartData?.periods) ? chartData.periods : [];
-  const monthlyList: Array<{ period: string; collected: number }> =
-    Array.isArray(data?.monthlyData) ? data.monthlyData.map((m: any) => ({ period: m.month ?? m.monthKey, collected: m.incoming ?? 0 })) :
-    Array.isArray(chartData?.monthly) ? chartData.monthly : [];
+  const members = getMetric(adminData, ["members", "totalMembers", "activeMembers"]);
+  const bills = getMetric(adminData.bills ?? {}, ["total"]) || getMetric(data, ["totalBills", "bills", "billsIssued"]);
+  const billedPaise = getMetric(adminData.bills ?? {}, ["billedPaise"]) || getMetric(data, ["totalBilledPaise", "totalBilled", "billed"]);
+  const collectedPaise = getMetric(adminData.bills ?? {}, ["collectedPaise"]) || getMetric(data, ["totalCollectedPaise", "totalCollected", "collected"]);
+  const outstandingPaise = getMetric(adminData.bills ?? {}, ["outstandingPaise"]) || getMetric(data, ["totalOutstandingPaise", "totalOutstanding", "outstanding"]);
+  const collectionRate = billedPaise > 0 ? (collectedPaise / billedPaise) * 100 : Number(data.collectionRate ?? data.collectionPercentage ?? 0);
+  const points = Array.isArray(chartData.points) ? chartData.points : Array.isArray(chartData.periods) ? chartData.periods : [];
+  const societyName = me?.activeSociety?.name ?? "Active society";
+  const roleLabel = membershipRole === "owner" ? "Owner" : membershipRole === "admin" ? "Admin" : "Resident";
 
   if (!canManage) {
     return (
       <Screen>
-        <ScreenHeader padded showBack title="Overview" subtitle="Society dashboard" onBack={onBack} />
+        <ScreenHeader padded showBack title="Society Admin" subtitle="Society workspace" onBack={onBack} />
         <Card style={{ margin: spacing.xl }}>
-          <EmptyState
-            icon={Building2}
-            title="Society admin access only"
-            description="This area is limited to the owner or admins of the active society."
-            actionLabel="Go back"
-            onAction={onBack}
-          />
+          <EmptyState icon={ShieldCheck} title="Society admin access only" description="This workspace is limited to the owner or admins of the active society." actionLabel="Go back" onAction={onBack} />
         </Card>
       </Screen>
     );
@@ -91,133 +117,66 @@ export function SocietyOverviewScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
-      <ScreenHeader padded showBack title="Overview" subtitle="Society dashboard" onBack={onBack} />
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.xl }}
-        showsVerticalScrollIndicator={false}
+      <ScreenHeader padded showBack eyebrow="Society Administration" title={societyName} subtitle="Manage this society only" onBack={onBack} />
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.huge, gap: spacing.lg }}>
+        {onModeChange ? (
+          <AdminModeSelector currentMode={currentMode} onChange={onModeChange} isSocietyAdmin={canManage} isPlatformAdmin={platformAdmin} activeSociety={me?.activeSociety} societyCount={me?.societies?.length ?? 0} />
+        ) : null}
 
-      >
-        {loading ? (
-          <View style={{ padding: spacing.xl, gap: spacing.lg }}>
-            <View style={{ height: 112, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} />
-            <View style={{ height: 88, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} />
+        <AdminNavigation
+          items={tabs}
+          activeKey="overview"
+          primaryKeys={["overview", "residents", "bills", "payments", "structure", "assignments"]}
+          onSelect={(key) => key !== "overview" && onNavigate?.(key)}
+        />
+
+        <Card style={{ gap: spacing.sm, backgroundColor: colors.primarySoft, borderColor: colors.primary + "35" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            <View style={{ width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary }}>
+              <Building2 size={22} color={colors.primaryForeground} />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <AppText variant="body" weight="700">{societyName}</AppText>
+              <AppText variant="caption" color={colors.mutedForeground}>Your role: {roleLabel} · Society-scoped access</AppText>
+            </View>
+            <Badge label="Active" tone="success" dot={false} />
           </View>
+        </Card>
+
+        {loading ? (
+          <View style={{ gap: spacing.md }}><Skeleton height={90} radius={radius.lg} /><SkeletonList count={3} /></View>
         ) : error ? (
-          <ErrorState message={errorMessage(error)} onRetry={() => { void summary.refetch(); void charts.refetch(); void adminSummary.refetch(); }} />
+          <Card><ErrorState message={errorMessage(error)} onRetry={() => { void summary.refetch(); void charts.refetch(); void adminSummary.refetch(); }} /></Card>
         ) : (
           <>
-            <View style={{ gap: spacing.md }}>
-              <MetricTile
-                label="Total Members"
-                value={String(totalMembers)}
-                icon={Users}
-                tone="primary"
-              />
-              <MetricTile
-                label="Bills Issued"
-                value={String(totalBills)}
-                icon={FileText}
-                tone="success"
-              />
-              <MetricTile
-                label="Total Billed"
-                value={totalBilled}
-                icon={Wallet}
-                tone="warning"
-              />
-              <MetricTile
-                label="Total Collected"
-                value={totalCollected}
-                icon={Wallet}
-                tone="success"
-              />
-              <MetricTile
-                label="Outstanding"
-                value={totalOutstanding}
-                icon={AlertTriangle}
-                tone={Number(totalOutstanding.replace(/[^\d.-]/g, "")) > 0 ? "danger" : "success"}
-              />
-              <MetricTile
-                label="Collection %"
-                value={Number(collectionRate).toFixed(1)}
-                icon={TrendingUp}
-                tone={collectionRate >= 90 ? "success" : collectionRate >= 70 ? "warning" : "danger"}
-              />
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <MetricTile label="Members" value={String(members)} hint="Active memberships" icon={Users} tone="primary" />
+              <MetricTile label="Bills" value={String(bills)} hint="Issued in this society" icon={FileText} tone="success" />
+            </View>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <MetricTile label="Collected" value={money(collectedPaise)} hint={`of ${money(billedPaise)} billed`} icon={Wallet} tone="success" />
+              <MetricTile label="Outstanding" value={money(outstandingPaise)} hint="Needs attention" icon={Activity} tone={outstandingPaise > 0 ? "warning" : "success"} />
             </View>
 
-            <View style={{ gap: spacing.md }}>
-              <SectionHeader title="Collection trends" />
-              <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: spacing.lg, gap: spacing.md }}>
-                {monthlyList.length > 0 ? (
-                  monthlyList.map((item) => (
-                    <View key={item.period} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-                      <AppText variant="bodySmall" weight="600">{item.period}</AppText>
-                      <AppText variant="bodySmall" weight="700" color={colors.success}>{formatCurrency(item.collected / 100)}</AppText>
-                    </View>
-                  ))
-                ) : (
-                  <EmptyState icon={Activity} title="No chart data" description="Monthly collection data is not available yet." compact />
-                )}
+            <SectionHeader title="Quick actions" caption="Common society operations" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              <QuickAction icon={Users} label="Manage members" onPress={() => onNavigate?.("residents")} colors={colors} />
+              <QuickAction icon={FileText} label="Manage bills" onPress={() => onNavigate?.("bills")} colors={colors} />
+              <QuickAction icon={Wallet} label="View payments" onPress={() => onNavigate?.("payments")} colors={colors} />
+              <QuickAction icon={Building2} label="Buildings & flats" onPress={() => onNavigate?.("structure")} colors={colors} />
+              <QuickAction icon={Users} label="Review flat requests" onPress={() => onNavigate?.("assignments")} colors={colors} />
+            </View>
+
+            <Card style={{ gap: spacing.md }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ gap: 3 }}><AppText variant="body" weight="700">Collection health</AppText><AppText variant="caption" color={colors.mutedForeground}>Current society performance</AppText></View>
+                <AppText variant="heading" weight="700" color={collectionRate >= 90 ? colors.success : colors.warning}>{collectionRate.toFixed(1)}%</AppText>
               </View>
-            </View>
-
-            <View style={{ gap: spacing.md }}>
-              <SectionHeader title="Period-wise billing" />
-              <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, padding: spacing.lg, gap: spacing.md }}>
-                {chartList.length > 0 ? (
-                  chartList.map((item) => (
-                    <View key={item.period} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-                      <View style={{ gap: 2 }}>
-                        <AppText variant="bodySmall" weight="600">{item.period}</AppText>
-                        <AppText variant="caption" color={colors.mutedForeground}>Period details</AppText>
-                      </View>
-                      <View style={{ alignItems: "flex-end", gap: 4 }}>
-                        <AppText variant="caption" color={colors.mutedForeground}>Billed</AppText>
-                        <AppText variant="bodySmall" weight="700">{formatCurrency(item.billed / 100)}</AppText>
-                      </View>
-                    </View>
-                  ))
-                ) : (
-                  <EmptyState icon={FileText} title="No billing periods" description="Period-wise amounts are not available yet." compact />
-                )}
-              </View>
-            </View>
-
-            <SectionHeader title="Recent activity" />
-            <Card>
-              <EmptyState
-                icon={History}
-                title="No recent activity"
-                description="Activity will appear here as members interact with bills and payments."
-                compact
-              />
+              <View style={{ height: 9, borderRadius: 8, backgroundColor: colors.muted, overflow: "hidden" }}><View style={{ width: `${Math.min(100, Math.max(0, collectionRate))}%`, height: "100%", backgroundColor: collectionRate >= 90 ? colors.success : colors.warning, borderRadius: 8 }} /></View>
             </Card>
 
-            <SectionHeader title="Society info" />
-            <Card>
-              <View style={{ gap: spacing.md }}>
-                <View style={{ flexDirection: "row", gap: spacing.md }}>
-                  <View style={{ flex: 1, gap: 4, padding: spacing.md, backgroundColor: "transparent", borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent" }}>
-                    <AppText variant="micro" color={colors.mutedForeground} weight="600">Society</AppText>
-                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>{me?.activeSociety?.name || "Not set"}</AppText>
-                  </View>
-                  <View style={{ flex: 1, gap: 4, padding: spacing.md, backgroundColor: "transparent", borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent" }}>
-                    <AppText variant="micro" color={colors.mutedForeground} weight="600">Your Role</AppText>
-                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>{me?.activeSociety?.role === "owner" ? "Owner" : me?.activeSociety?.role === "admin" ? "Admin" : "Resident"}</AppText>
-                  </View>
-                </View>
-                <View style={{ flexDirection: "row", gap: spacing.md }}>
-                  <View style={{ flex: 1, gap: 4, padding: spacing.md, backgroundColor: "transparent", borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent" }}>
-                    <AppText variant="micro" color={colors.mutedForeground} weight="600">Flat</AppText>
-                    <AppText variant="bodySmall" weight="600" color={colors.foreground}>{me?.activeSociety?.flat || "Not assigned"}</AppText>
-                  </View>
-                  <View style={{ flex: 1, gap: 4, padding: spacing.md, backgroundColor: "transparent", borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent" }}>
-                    <AppText variant="micro" color={colors.mutedForeground} weight="600">Status</AppText>
-                    <AppText variant="bodySmall" weight="600" color={colors.success}>Active</AppText>
-                  </View>
-                </View>
-              </View>
-            </Card>
+            <SectionHeader title="Billing trend" caption="Recent period totals" />
+            {points.length > 0 ? <Card style={{ gap: spacing.sm }}>{points.slice(-6).map((point: any, index: number) => <View key={String(point.period ?? point.month ?? `period-${index}`)} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}><AppText variant="caption" weight="600">{point.period ?? point.month ?? "Period"}</AppText><AppText variant="caption" color={colors.success}>{money(point.collected ?? point.collectedPaise ?? 0)}</AppText></View>)}</Card> : <Card><EmptyState icon={TrendingUp} title="No billing trend yet" description="Trend data will appear after bills and payments are recorded." compact /></Card>}
           </>
         )}
       </ScrollView>
@@ -225,4 +184,7 @@ export function SocietyOverviewScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+function QuickAction({ icon: Icon, label, onPress, colors }: { icon: LucideIcon; label: string; onPress: () => void; colors: ReturnType<typeof useAppTheme>["colors"] }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ width: "48%", opacity: pressed ? 0.8 : 1 })}><Card style={{ minHeight: 76, justifyContent: "center", gap: 8, borderColor: colors.border }}><Icon size={19} color={colors.primary} /><AppText variant="caption" weight="700">{label}</AppText></Card></Pressable>;
+}
 

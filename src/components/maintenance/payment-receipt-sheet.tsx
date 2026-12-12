@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { Check, Copy, FileText } from "lucide-react-native";
+import { Check, Copy, Download, FileText } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/components/common/app-text";
@@ -20,6 +20,7 @@ export type PaymentReceipt = {
   transactionId: string;
   method: PaymentMethod | string;
   maintenanceId: string;
+  paymentId?: string | null;
   paidAt: string;
   periodLabel?: string;
 };
@@ -29,6 +30,7 @@ type PaymentReceiptSheetProps = {
   receipt: PaymentReceipt | null;
   onClose: () => void;
   onViewInvoice: (maintenanceId: string) => void;
+  onDownloadReceipt?: (paymentId: string) => void;
 };
 
 export function PaymentReceiptSheet({
@@ -36,6 +38,7 @@ export function PaymentReceiptSheet({
   receipt,
   onClose,
   onViewInvoice,
+  onDownloadReceipt,
 }: PaymentReceiptSheetProps) {
   const { colors, radius, spacing } = useAppTheme();
 
@@ -63,6 +66,14 @@ export function PaymentReceiptSheet({
               icon={FileText}
               onPress={() => onViewInvoice(receipt.maintenanceId)}
             />
+            {receipt.paymentId && onDownloadReceipt ? (
+              <Button
+                label="Download receipt"
+                icon={Download}
+                variant="outline"
+                onPress={() => onDownloadReceipt(receipt.paymentId as string)}
+              />
+            ) : null}
             <Button label="Done" variant="ghost" onPress={onClose} />
           </>
         ) : null

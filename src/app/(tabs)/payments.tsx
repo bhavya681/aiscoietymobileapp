@@ -20,6 +20,8 @@ import { useAppTheme } from "@/hooks/use-app-theme";
 import type { MaintenanceRecord } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency, formatMonth } from "@/utils/format";
+import { downloadReceiptPdf } from "@/utils/pdf";
+import { getAuthToken } from "@/api/client";
 
 type FilterKey = "all" | "year" | "quarter";
 
@@ -51,6 +53,7 @@ export default function PaymentsScreen() {
   const router = useRouter();
   const { colors, spacing, radius } = useAppTheme();
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const paymentQuery = usePaymentHistory();
   const pendingQuery = usePendingMaintenance();
@@ -87,6 +90,15 @@ export default function PaymentsScreen() {
       paymentQuery.refetch(),
       pendingQuery.refetch(),
     ]);
+  };
+
+  const downloadReceipt = async (paymentId: string) => {
+    setDownloadingId(paymentId);
+    try {
+      await downloadReceiptPdf(paymentId, getAuthToken());
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   const loading = paymentQuery.isLoading && !paymentQuery.data;
@@ -232,6 +244,8 @@ export default function PaymentsScreen() {
                         record={record}
                         last={index === records.length - 1}
                         onPress={() => router.push(`/invoice/${record._id}`)}
+                        onDownload={record.paymentId ? () => void downloadReceipt(record.paymentId as string) : undefined}
+                        downloading={record.paymentId === downloadingId}
                       />
                     ))}
                   </View>

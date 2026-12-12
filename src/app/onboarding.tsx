@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
-import { Building2, KeyRound, LogOut } from "lucide-react-native";
+import { Building2, LogOut } from "lucide-react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
@@ -11,6 +11,7 @@ import { ScreenHeader } from "@/components/common/screen-header";
 import { ScrollScreen } from "@/components/common/screen";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { FormSkeleton } from "@/components/common/skeleton";
+import { JoinSocietyPicker, type JoinSocietySelection } from "@/components/society/join-society-picker";
 import { ThemeSwitch } from "@/components/common/theme-switch";
 import { TextField } from "@/components/common/text-field";
 import { useAppTheme } from "@/hooks/use-app-theme";
@@ -27,6 +28,7 @@ export default function OnboardingScreen() {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [joinSelection, setJoinSelection] = useState<JoinSocietySelection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,11 +52,14 @@ export default function OnboardingScreen() {
           );
         }
       } else {
-        if (!inviteCode.trim()) {
-          setError("Invite code is required.");
+        if (!joinSelection) {
+          setError("Find your society and select a building, wing, flat and relationship.");
           return;
         }
-        await joinAndActivate(inviteCode.trim().toUpperCase());
+        const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), ...joinSelection });
+        if (result.pendingApproval) {
+          Alert.alert("Request submitted", "Your society admin must approve your flat assignment before you can access this society.");
+        }
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -120,19 +125,7 @@ export default function OnboardingScreen() {
             />
           </Card>
         ) : (
-          <Card style={{ gap: spacing.md }}>
-            <TextField
-              label="Invite code"
-              icon={KeyRound}
-              value={inviteCode}
-              onChangeText={(t) => setInviteCode(t.toUpperCase())}
-              autoCapitalize="characters"
-              placeholder="A1B2C3D4"
-            />
-            <AppText variant="caption" color={colors.mutedForeground}>
-              Ask your society admin for the invite code.
-            </AppText>
-          </Card>
+          <JoinSocietyPicker inviteCode={inviteCode} onInviteCodeChange={setInviteCode} onSelectionChange={setJoinSelection} />
         )}
 
         <Button

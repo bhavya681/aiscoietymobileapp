@@ -187,6 +187,17 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Forgot password"
+            onPress={() => router.push("/(auth)/forgot-password")}
+            hitSlop={8}
+          >
+            <AppText variant="bodySmall" weight="600" color={colors.primary} align="center">
+              Forgot password?
+            </AppText>
+          </Pressable>
+
           <View
             style={{
               flexDirection: "row",

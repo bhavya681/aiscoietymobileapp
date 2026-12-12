@@ -64,6 +64,8 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="appearance" />
         <Stack.Screen name="societies" />
+        <Stack.Screen name="my-flats" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="invoice/[id]" />
         <Stack.Screen name="admin/index" />
       </Stack>

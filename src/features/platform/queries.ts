@@ -11,6 +11,8 @@ import {
   getPlatformAlerts,
   getPlatformAnalytics,
   getPlatformAudit,
+  getPlatformBills,
+  generatePlatformBills,
   getPlatformDashboard,
   getPlatformHealth,
   getPlatformInterest,
@@ -18,17 +20,15 @@ import {
   getPlatformReversals,
   getPlatformSocieties,
   getPlatformSocietyDetail,
+  getPlatformSocietyFinancials,
   getPlatformUsers,
   getPlatformWaivers,
   setPlatformAdmin,
   verifyPlatformPayment,
 } from "@/api/platform";
 import type {
-  FinancialPeriodsResponse,
-  OverrideRequest,
   OverrideRequestInput,
   OverrideReviewInput,
-  OverrideRequestsResponse,
 } from "@/types/api";
 
 export const platformKeys = {
@@ -37,6 +37,7 @@ export const platformKeys = {
   societies: (params?: unknown) => ["platform", "societies", params] as const,
   society: (id: string) => ["platform", "society", id] as const,
   payments: (params?: unknown) => ["platform", "payments", params] as const,
+  bills: (params?: unknown) => ["platform", "bills", params] as const,
   users: (params?: unknown) => ["platform", "users", params] as const,
   analytics: (params?: unknown) => ["platform", "analytics", params] as const,
   alerts: (params?: unknown) => ["platform", "alerts", params] as const,
@@ -79,6 +80,15 @@ export function usePlatformSocietyDetail(id: string | null) {
   });
 }
 
+export function usePlatformSocietyFinancials(id: string | null) {
+  return useQuery({
+    queryKey: ["platform", "society-financials", id ?? ""],
+    queryFn: () => getPlatformSocietyFinancials(id as string),
+    enabled: Boolean(id),
+    staleTime: 60 * 1000,
+  });
+}
+
 export function usePlatformPayments(
   params?: {
     society?: string;
@@ -95,6 +105,30 @@ export function usePlatformPayments(
     queryFn: () => getPlatformPayments(params),
     staleTime: 30 * 1000,
     enabled,
+  });
+}
+
+export function usePlatformBills(
+  params?: { society?: string; status?: string; reference?: string; page?: number; limit?: number },
+  enabled = true
+) {
+  return useQuery({
+    queryKey: platformKeys.bills(params),
+    queryFn: () => getPlatformBills(params),
+    staleTime: 30 * 1000,
+    enabled,
+  });
+}
+
+export function useGeneratePlatformBills() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: generatePlatformBills,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformKeys.bills() });
+      queryClient.invalidateQueries({ queryKey: platformKeys.all });
+    },
   });
 }
 

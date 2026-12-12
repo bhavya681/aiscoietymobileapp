@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import {
   ArrowRight,
   Building2,
-  KeyRound,
   Lock,
   Mail,
   MapPin,
@@ -15,6 +14,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { Alert, Pressable, View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
+import { JoinSocietyPicker, type JoinSocietySelection } from "@/components/society/join-society-picker";
 import { AppText } from "@/components/common/app-text";
 import { BrandLockup } from "@/components/common/brand-mark";
 import { Button } from "@/components/common/button";
@@ -43,6 +43,7 @@ export default function SignupScreen() {
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
+    setValue,
   } = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
@@ -60,9 +61,16 @@ export default function SignupScreen() {
   });
 
   const societyMode = useWatch({ control, name: "societyMode" });
+  const inviteCode = useWatch({ control, name: "inviteCode" }) ?? "";
+  const [joinSelection, setJoinSelection] = useState<JoinSocietySelection | null>(null);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+
+    if (values.societyMode === "join" && !joinSelection) {
+      setFormError("Find your society and select a building, wing, flat and relationship before submitting.");
+      return;
+    }
 
     try {
       await signUp({
@@ -78,6 +86,8 @@ export default function SignupScreen() {
           values.societyMode === "join"
             ? values.inviteCode?.trim().toUpperCase()
             : undefined,
+        flatId: values.societyMode === "join" ? joinSelection?.flatId : undefined,
+        relationship: values.societyMode === "join" ? joinSelection?.relationship : undefined,
       });
 
       Alert.alert(
@@ -232,21 +242,10 @@ export default function SignupScreen() {
               )}
             />
           ) : (
-            <Controller
-              control={control}
-              name="inviteCode"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <TextField
-                  label="Invite code"
-                  icon={KeyRound}
-                  placeholder="A1B2C3D4"
-                  autoCapitalize="characters"
-                  value={value ?? ""}
-                  onChangeText={(text) => onChange(text.toUpperCase())}
-                  onBlur={onBlur}
-                  error={errors.inviteCode?.message}
-                />
-              )}
+            <JoinSocietyPicker
+              inviteCode={inviteCode}
+              onInviteCodeChange={(value) => setValue("inviteCode", value, { shouldValidate: true })}
+              onSelectionChange={setJoinSelection}
             />
           )}
         </View>
@@ -296,7 +295,7 @@ export default function SignupScreen() {
         />
 
         <Button
-          label="Create account"
+          label={societyMode === "join" ? "Submit join request" : "Create account"}
           icon={ArrowRight}
           iconPosition="right"
           onPress={() => {

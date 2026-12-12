@@ -42,13 +42,13 @@ export function parseDate(value?: string | null): Date | null {
 
 export function formatDate(value?: string | null): string {
   const date = parseDate(value);
-  if (!date) return "—";
+  if (!date) return "";
   return `${String(date.getDate()).padStart(2, "0")} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 export function formatDateTime(value?: string | null): string {
   const date = parseDate(value);
-  if (!date) return "—";
+  if (!date) return "";
   const hours = date.getHours();
   const minutes = String(date.getMinutes()).padStart(2, "0");
   const suffix = hours >= 12 ? "PM" : "AM";
@@ -58,13 +58,13 @@ export function formatDateTime(value?: string | null): string {
 
 export function formatMonth(value?: string | null): string {
   const date = parseDate(value);
-  if (!date) return "—";
+  if (!date) return "";
   return `${MONTHS_LONG[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 export function formatMonthShort(value?: string | null): string {
   const date = parseDate(value);
-  if (!date) return "—";
+  if (!date) return "";
   return `${MONTHS_SHORT[date.getMonth()]} ${String(date.getFullYear()).slice(-2)}`;
 }
 
@@ -95,7 +95,7 @@ export function titleCase(value: string): string {
 }
 
 export function paymentMethodLabel(method?: string | null): string {
-  if (!method) return "—";
+  if (!method) return "";
   switch (method) {
     case "upi": return "UPI";
     case "bank_transfer": return "Bank transfer";

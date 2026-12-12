@@ -55,6 +55,7 @@ export async function payMaintenance(
   return {
     amount: response.data.amount,
     transactionId: response.data.transactionId,
+    paymentId: response.data.paymentId ?? null,
     message: response.data.message,
   };
 }

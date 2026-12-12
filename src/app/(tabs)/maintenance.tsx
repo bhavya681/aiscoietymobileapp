@@ -31,7 +31,7 @@ import { useAppTheme } from "@/hooks/use-app-theme";
 import type { MaintenanceRecord, PaymentMethod } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency, formatDate, formatMonth } from "@/utils/format";
-import { downloadInvoicePdf } from "@/utils/pdf";
+import { downloadInvoicePdf, downloadReceiptPdf } from "@/utils/pdf";
 import { getAuthToken } from "@/api/client";
 
 export default function MaintenanceScreen() {
@@ -89,6 +89,7 @@ export default function MaintenanceScreen() {
           setReceipt({
             amount: result.amount,
             transactionId: result.transactionId,
+            paymentId: result.paymentId,
             method,
             maintenanceId: record._id,
             paidAt: new Date().toISOString(),
@@ -290,6 +291,9 @@ export default function MaintenanceScreen() {
         onViewInvoice={(maintenanceId) => {
           setReceiptVisible(false);
           router.push(`/invoice/${maintenanceId}`);
+        }}
+        onDownloadReceipt={(paymentId) => {
+          void downloadReceiptPdf(paymentId, authToken);
         }}
       />
     </>
