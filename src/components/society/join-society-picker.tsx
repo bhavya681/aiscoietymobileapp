@@ -10,6 +10,7 @@ import { Button } from "@/components/common/button";
 import { Card } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { SectionHeader } from "@/components/common/section-header";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { TextField } from "@/components/common/text-field";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type { AssociationRelationship } from "@/types/api";
@@ -23,8 +24,11 @@ const RELATIONSHIPS: { key: AssociationRelationship; label: string }[] = [
 ];
 
 export type JoinSocietySelection = {
-  flatId: string;
-  relationship: AssociationRelationship;
+  flatId?: string;
+  relationship?: AssociationRelationship;
+  requestedRole?: string;
+  reason?: string;
+  details?: Record<string, unknown>;
 };
 
 export function JoinSocietyPicker({
@@ -42,6 +46,12 @@ export function JoinSocietyPicker({
   const [wingId, setWingId] = useState<string | null>(null);
   const [flatId, setFlatId] = useState<string | null>(null);
   const [relationship, setRelationship] = useState<AssociationRelationship>("owner");
+  const [joiningType, setJoiningType] = useState<"resident" | "role">("resident");
+  const [requestedRole, setRequestedRole] = useState("watchman");
+  const [reason, setReason] = useState("");
+  const [employeeId, setEmployeeId] = useState("");
+  const [patrolArea, setPatrolArea] = useState("");
+  const [shiftName, setShiftName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,13 +95,22 @@ export function JoinSocietyPicker({
 
   const chooseFlat = (nextFlatId: string) => {
     setFlatId(nextFlatId);
-    onSelectionChange({ flatId: nextFlatId, relationship });
+    if (joiningType === "resident") onSelectionChange({ flatId: nextFlatId, relationship });
   };
 
   const chooseRelationship = (next: AssociationRelationship) => {
     setRelationship(next);
-    if (flatId) onSelectionChange({ flatId, relationship: next });
+    if (flatId && joiningType === "resident") onSelectionChange({ flatId, relationship: next });
   };
+
+  const changeJoiningType = (next: "resident" | "role") => {
+    setJoiningType(next);
+    if (next === "role") onSelectionChange({ requestedRole, reason });
+    else if (flatId) onSelectionChange({ flatId, relationship });
+    else onSelectionChange(null);
+  };
+
+  const roleSelection = (role = requestedRole, nextReason = reason) => ({ requestedRole: role, reason: nextReason, details: { employeeId, patrolArea, shiftName } });
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -117,6 +136,9 @@ export function JoinSocietyPicker({
             </View>
             <Badge label="Approval required" tone="warning" dot={false} />
           </View>
+          <SegmentedControl options={[{ key: "resident" as const, label: "Join as resident" }, { key: "role" as const, label: "Apply for a role" }]} value={joiningType} onChange={changeJoiningType} />
+          {joiningType === "role" ? <View style={{ gap: spacing.md }}><SectionHeader title="Requested society role" /><View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>{["chairman", "secretary", "treasurer", "accountant", "internal_auditor", "external_auditor", "watchman"].map((role) => <Choice key={role} label={role.replaceAll("_", " ")} active={requestedRole === role} onPress={() => { setRequestedRole(role); onSelectionChange(roleSelection(role)); }} colors={colors} radius={radius} />)}</View><TextField label="Why are you requesting this role?" value={reason} onChangeText={(value) => { setReason(value); onSelectionChange(roleSelection(requestedRole, value)); }} placeholder="Add a short reason" multiline />{requestedRole === "watchman" ? <View style={{ gap: spacing.md }}><TextField label="Employee ID (optional)" value={employeeId} onChangeText={(value) => { setEmployeeId(value); onSelectionChange({ ...roleSelection(), details: { employeeId: value, patrolArea, shiftName } }); }} placeholder="WM-102" /><TextField label="Security area" value={patrolArea} onChangeText={(value) => { setPatrolArea(value); onSelectionChange({ ...roleSelection(), details: { employeeId, patrolArea: value, shiftName } }); }} placeholder="Main gate / Tower A" /><TextField label="Shift" value={shiftName} onChangeText={(value) => { setShiftName(value); onSelectionChange({ ...roleSelection(), details: { employeeId, patrolArea, shiftName: value } }); }} placeholder="Day shift" /></View> : null}</View> : null}
+          {joiningType === "role" ? null : <>
           <SectionHeader title="Building" />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
             {preview.hierarchy.map((building) => <Choice key={building._id} label={building.name} active={building._id === buildingId} onPress={() => { setBuildingId(building._id); setWingId(null); setFlatId(null); onSelectionChange(null); }} colors={colors} radius={radius} />)}
@@ -135,6 +157,7 @@ export function JoinSocietyPicker({
             <SectionHeader title="Your relationship to this flat" />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>{RELATIONSHIPS.map((item) => <Choice key={item.key} label={item.label} active={relationship === item.key} onPress={() => chooseRelationship(item.key)} colors={colors} radius={radius} icon={UserRound} />)}</View>
           </> : null}
+          </>}
         </Card>
       ) : null}
     </View>

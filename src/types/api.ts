@@ -1,5 +1,15 @@
 export type AccountRole = "admin" | "resident";
-export type MembershipRole = "owner" | "admin" | "resident";
+export type MembershipRole =
+  | "owner"
+  | "admin"
+  | "chairman"
+  | "secretary"
+  | "treasurer"
+  | "accountant"
+  | "internal_auditor"
+  | "external_auditor"
+  | "watchman"
+  | "resident";
 
 export type MaintenanceStatus = "pending" | "paid" | "overdue";
 

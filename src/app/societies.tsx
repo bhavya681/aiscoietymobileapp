@@ -28,6 +28,7 @@ import { useAuthStore } from "@/store/auth-store";
 import type { SocietySummary } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { membershipRoleLabel } from "@/utils/format";
+import { submitRoleApplication } from "@/api/societies";
 
 export default function SocietiesScreen() {
   const router = useRouter();
@@ -367,7 +368,18 @@ function AddSocietySheet({
           setError("Find your society and select a building, wing, flat and relationship.");
           return;
         }
-        const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), ...joinSelection });
+        if (joinSelection.requestedRole) {
+          await submitRoleApplication({ inviteCode: inviteCode.trim().toUpperCase(), requestedRole: joinSelection.requestedRole, reason: joinSelection.reason, details: joinSelection.details });
+          setInviteCode("");
+          onClose();
+          Alert.alert("Application submitted", "Your society administrator must approve this role before it becomes active.");
+          return;
+        }
+        if (!joinSelection.flatId || !joinSelection.relationship) {
+          setError("Select a flat and relationship before joining.");
+          return;
+        }
+        const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), flatId: joinSelection.flatId, relationship: joinSelection.relationship });
         setInviteCode("");
         onClose();
         if (result.pendingApproval) {

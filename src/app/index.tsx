@@ -2,7 +2,7 @@ import { Redirect } from "expo-router";
 
 import { Screen } from "@/components/common/screen";
 import { BootSkeleton } from "@/components/common/skeleton";
-import { useAuthStore } from "@/store/auth-store";
+import { getActiveMembershipRole, useAuthStore } from "@/store/auth-store";
 
 export default function Index() {
   const status = useAuthStore((s) => s.status);
@@ -23,6 +23,10 @@ export default function Index() {
 
   if ((user?.societies?.length ?? 0) === 0) {
     return <Redirect href="/onboarding" />;
+  }
+
+  if (getActiveMembershipRole(user) === "watchman") {
+    return <Redirect href={"/watchman" as never} />;
   }
 
   return <Redirect href="/(tabs)" />;

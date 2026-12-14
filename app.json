@@ -40,6 +40,21 @@
           }
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow SocietyAI to use your location while you are on active Watchman duty.",
+          "locationAlwaysAndWhenInUsePermission": "Allow SocietyAI to share your location during active Watchman duty, including when the app is in the background.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SocietyAI to scan society patrol checkpoint QR codes."
+        }
+      ],
       "expo-secure-store",
       "expo-sharing",
       "@react-native-community/datetimepicker"

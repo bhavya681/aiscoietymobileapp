@@ -153,9 +153,19 @@ export function roleLabel(role: AccountRole): string {
 }
 
 export function membershipRoleLabel(role: MembershipRole): string {
-  if (role === "owner") return "Owner";
-  if (role === "admin") return "Admin";
-  return "Resident";
+  const labels: Record<MembershipRole, string> = {
+    owner: "Owner",
+    admin: "Society admin",
+    chairman: "Chairman",
+    secretary: "Secretary",
+    treasurer: "Treasurer",
+    accountant: "Accountant",
+    internal_auditor: "Internal auditor",
+    external_auditor: "External auditor",
+    watchman: "Watchman",
+    resident: "Resident",
+  };
+  return labels[role];
 }
 
 export function truncate(value: string, max: number): string {

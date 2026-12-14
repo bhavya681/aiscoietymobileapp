@@ -13,6 +13,7 @@ import { BootSkeleton } from "@/components/common/skeleton";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
+import "@/services/guard-location";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -68,6 +69,9 @@ function RootNavigator() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="invoice/[id]" />
         <Stack.Screen name="admin/index" />
+        <Stack.Screen name="watchman" />
+        <Stack.Screen name="security-visitors" />
+        <Stack.Screen name="role-applications" />
       </Stack>
     </>
   );

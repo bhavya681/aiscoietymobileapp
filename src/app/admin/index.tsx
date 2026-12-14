@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BarChart2,
   Building2,
+  ClipboardList,
   FileText,
   Grid,
   HeartPulse,
@@ -16,6 +17,7 @@ import {
   Search,
   Settings2,
   ShieldAlert,
+  ShieldCheck,
   TrendingUp,
   User,
   Users,
@@ -54,6 +56,9 @@ import { SocietyStructureScreen } from "@/components/admin/society-structure-scr
 import { AssociationRequestsScreen } from "@/components/admin/association-requests-screen";
 import { MaintenanceConfigScreen } from "@/components/admin/maintenance-config-screen";
 import { AdminTransferScreen } from "@/components/admin/admin-transfer-screen";
+import { SecurityScreen } from "@/components/admin/security-screen";
+import { RoleApplicationsScreen } from "@/components/admin/role-applications-screen";
+import { FinanceControlsScreen } from "@/components/admin/finance-controls-screen";
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
 import { Card } from "@/components/common/card";
@@ -89,7 +94,7 @@ import {
   maintenanceStatusMeta,
 } from "@/utils/format";
 
-type SocietyTabKey = "overview" | "ledger" | "bills" | "payments" | "residents" | "structure" | "assignments" | "maintenanceConfig" | "transfer" | "bulk" | "flatBilling" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts" | "settings";
+type SocietyTabKey = "overview" | "ledger" | "bills" | "payments" | "residents" | "structure" | "assignments" | "roleApplications" | "financeControls" | "security" | "maintenanceConfig" | "transfer" | "bulk" | "flatBilling" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts" | "settings";
 type PlatformTabKey = "dashboard" | "societies" | "payments" | "bills" | "interest" | "waivers" | "reversals" | "auditLogs" | "activity" | "alerts" | "analytics" | "users" | "health" | "settings";
 type TabKey = SocietyTabKey | PlatformTabKey;
 type AdminMode = "resident" | "society" | "platform";
@@ -106,6 +111,9 @@ const SOCIETY_TABS: (SocietyOverviewTab & { key: SocietyTabKey })[] = [
   { key: "residents", label: "Members", icon: Users },
   { key: "structure", label: "Buildings & flats", icon: Building2 },
   { key: "assignments", label: "Flat requests", icon: ReceiptText },
+  { key: "roleApplications", label: "Role applications", icon: ClipboardList },
+  { key: "financeControls", label: "Finance controls", icon: Wallet },
+  { key: "security", label: "Security & Watchmen", icon: ShieldCheck },
   { key: "maintenanceConfig", label: "Maintenance rates", icon: ReceiptText },
   { key: "transfer", label: "Transfer admin", icon: User },
   { key: "bulk", label: "Bulk billing", icon: ReceiptText },
@@ -539,6 +547,18 @@ export default function AdminScreen() {
         <AssociationRequestsScreen onBack={() => setTab("overview")} />
       </Screen>
     );
+  }
+
+  if (tab === "roleApplications") {
+    return <RoleApplicationsScreen onBack={() => setTab("overview")} />;
+  }
+
+  if (tab === "financeControls") {
+    return <FinanceControlsScreen onBack={() => setTab("overview")} />;
+  }
+
+  if (tab === "security") {
+    return <SecurityScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "maintenanceConfig") {

@@ -79,10 +79,12 @@ export function SkeletonLines({
 
 export function SkeletonList({
   count = 3,
+  rows,
   height = 72,
   gap = 8,
 }: {
   count?: number;
+  rows?: number;
   height?: number;
   gap?: number;
 }) {
@@ -90,7 +92,7 @@ export function SkeletonList({
 
   return (
     <View style={{ gap }}>
-      {Array.from({ length: count }, (_, index) => (
+      {Array.from({ length: rows ?? count }, (_, index) => (
         <Skeleton key={index} height={height} radius={radius.lg} />
       ))}
     </View>

@@ -36,6 +36,8 @@ export const STORAGE_KEYS = {
   theme: "societyai_theme_v1",
   accent: "societyai_accent_v1",
   corners: "societyai_corners_v1",
+  guardDuty: "societyai_guard_duty_v1",
+  guardLocationQueue: "societyai_guard_location_queue_v1",
 } as const;
 
 export const MAX_CHAT_HISTORY = 20;

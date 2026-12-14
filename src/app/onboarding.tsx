@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { Alert, Pressable, View } from "react-native";
 import { Building2, LogOut } from "lucide-react-native";
 
@@ -16,9 +17,11 @@ import { ThemeSwitch } from "@/components/common/theme-switch";
 import { TextField } from "@/components/common/text-field";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuthStore } from "@/store/auth-store";
+import { submitRoleApplication } from "@/api/societies";
 import { errorMessage } from "@/utils/errors";
 
 export default function OnboardingScreen() {
+  const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const createAndActivate = useAuthStore((s) => s.createAndActivateSociety);
   const joinAndActivate = useAuthStore((s) => s.joinAndActivateSociety);
@@ -53,12 +56,17 @@ export default function OnboardingScreen() {
         }
       } else {
         if (!joinSelection) {
-          setError("Find your society and select a building, wing, flat and relationship.");
+          setError("Find your society and choose how you want to join.");
           return;
         }
-        const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), ...joinSelection });
-        if (result.pendingApproval) {
-          Alert.alert("Request submitted", "Your society admin must approve your flat assignment before you can access this society.");
+        if (joinSelection.requestedRole) {
+          await submitRoleApplication({ inviteCode: inviteCode.trim().toUpperCase(), requestedRole: joinSelection.requestedRole, reason: joinSelection.reason, details: joinSelection.details });
+          Alert.alert("Application submitted", "Your society administrator must approve this role before it becomes active.");
+        } else if (joinSelection.flatId && joinSelection.relationship) {
+          const result = await joinAndActivate({ inviteCode: inviteCode.trim().toUpperCase(), flatId: joinSelection.flatId, relationship: joinSelection.relationship });
+          if (result.pendingApproval) Alert.alert("Request submitted", "Your society admin must approve your flat assignment before you can access this society.");
+        } else {
+          setError("Select a building, wing, flat and relationship.");
         }
       }
     } catch (e) {
@@ -134,6 +142,8 @@ export default function OnboardingScreen() {
           loading={loading}
           disabled={loading}
         />
+
+        {mode === "join" ? <Pressable onPress={() => router.push("/role-applications" as never)} style={{ alignItems: "center", paddingVertical: spacing.xs }}><AppText variant="caption" weight="700" color={colors.primary}>View my application status</AppText></Pressable> : null}
 
         <Pressable
           accessibilityRole="button"

@@ -23,6 +23,43 @@ export type JoinSocietyResult = {
   request?: { _id: string; flatId: string; status: string };
 };
 
+export type SocietyRoleApplication = {
+  _id: string;
+  requestedRole: string;
+  applicationType: "resident" | "role";
+  status: "pending" | "under_review" | "approved" | "rejected" | "cancelled" | "revoked";
+  reason?: string;
+  applicant?: { name: string; email: string; phone?: string };
+  createdAt?: string;
+  reviewReason?: string;
+};
+
+export async function getRoleApplications(mine = false): Promise<SocietyRoleApplication[]> {
+  const response = await api.get<ApiEnvelope<{ applications?: SocietyRoleApplication[] }>>(
+    `/societies/role-applications${mine ? "?mine=1" : ""}`
+  );
+  return response.data.applications ?? [];
+}
+
+export async function submitRoleApplication(input: {
+  inviteCode: string;
+  requestedRole: string;
+  reason?: string;
+  contact?: string;
+  flatId?: string;
+  relationship?: string;
+  details?: Record<string, unknown>;
+}): Promise<SocietyRoleApplication> {
+  const response = await api.post<ApiEnvelope<{ application: SocietyRoleApplication }>>(
+    "/societies/role-applications", input
+  );
+  return response.data.application;
+}
+
+export async function reviewRoleApplication(applicationId: string, action: "approve" | "reject" | "revoke", reason?: string): Promise<void> {
+  await api.patch(`/societies/role-applications/${applicationId}`, { action, reason });
+}
+
 export type JoinSocietyPreview = {
   society: { _id: string; name: string; slug: string };
   hierarchy: SocietyBuilding[];
