@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { Building2, ChevronDown, ChevronRight, ClipboardList, Edit3, Plus, Trash2 } from "lucide-react-native";
+import { Building2, ChevronDown, ChevronRight, ClipboardList, Edit3, Plus, Trash2, WandSparkles } from "lucide-react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
 import { AppText } from "@/components/common/app-text";
@@ -18,6 +18,7 @@ import { useStructureMutations, useSocietyHierarchy } from "@/features/flat-quer
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type { SocietyBuilding, SocietyFlat, SocietyWing } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
+import { SmartStructureSetupScreen } from "@/components/admin/smart-structure-setup-screen";
 
 type Editor = { kind: "building" | "wing" | "flat"; id?: string; parentId?: string } | null;
 
@@ -32,6 +33,7 @@ export function SocietyStructureScreen({ onBack, onOpenRequests }: { onBack: () 
   const [carpetArea, setCarpetArea] = useState("");
   const [bulkNumbers, setBulkNumbers] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [smartSetup, setSmartSetup] = useState(false);
 
   const openEditor = (next: NonNullable<Editor>, initial?: { name?: string; bhkType?: string; carpetArea?: number | null }) => {
     setEditor(next);
@@ -78,6 +80,10 @@ export function SocietyStructureScreen({ onBack, onOpenRequests }: { onBack: () 
     ]);
   };
 
+  if (smartSetup) {
+    return <SmartStructureSetupScreen onBack={() => setSmartSetup(false)} onCompleted={() => { void query.refetch(); }} />;
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <ScreenHeader
@@ -108,6 +114,7 @@ export function SocietyStructureScreen({ onBack, onOpenRequests }: { onBack: () 
         }
       />
       {notice ? <View style={{ paddingHorizontal: spacing.xl }}><AlertBanner message={notice} tone={notice.includes("saved") || notice.includes("created") || notice.includes("deleted") ? "success" : "danger"} onDismiss={() => setNotice(null)} /></View> : null}
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm }}><Button label="Smart setup" icon={WandSparkles} variant="secondary" onPress={() => setSmartSetup(true)} /></View>
       {query.isLoading ? <View style={{ padding: spacing.xl }}><SkeletonList count={3} height={150} /></View> : query.isError ? <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} /> : query.data?.length === 0 ? <EmptyState icon={Building2} title="No buildings yet" description="Add your first building to start assigning wings and flats." actionLabel="Add building" onAction={() => openEditor({ kind: "building" })} /> : (
         <ScrollView showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} tintColor={colors.primary} />} contentContainerStyle={{ padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.huge }}>
           {query.data?.map((building) => <BuildingRow key={building._id} building={building} expanded={expanded[building._id] ?? true} onToggle={() => setExpanded((current) => ({ ...current, [building._id]: !current[building._id] }))} onEdit={() => openEditor({ kind: "building", id: building._id }, building)} onDelete={() => remove("building", building._id, "Building")} onAddWing={() => openEditor({ kind: "wing", parentId: building._id })} onEditWing={(wing) => openEditor({ kind: "wing", id: wing._id }, wing)} onDeleteWing={(wing) => remove("wing", wing._id, "Wing")} onAddFlat={(wing) => openEditor({ kind: "flat", parentId: wing._id })} onDeleteFlat={(flat) => remove("flat", flat._id, `Flat ${flat.number}`)} />)}
