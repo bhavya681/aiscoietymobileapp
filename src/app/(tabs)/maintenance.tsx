@@ -5,7 +5,7 @@ import {
   ReceiptText,
   ShieldCheck,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
@@ -34,6 +34,11 @@ import { formatCurrency, formatDate, formatMonth } from "@/utils/format";
 import { downloadInvoicePdf, downloadReceiptPdf } from "@/utils/pdf";
 import { getAuthToken } from "@/api/client";
 
+function createPaymentIdempotencyKey() {
+  return globalThis.crypto?.randomUUID?.() ??
+    `mobile-payment-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 export default function MaintenanceScreen() {
   const router = useRouter();
   const { colors, radius, spacing } = useAppTheme();
@@ -48,6 +53,7 @@ export default function MaintenanceScreen() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [receiptVisible, setReceiptVisible] = useState(false);
+  const paymentKeyRef = useRef<string | null>(null);
 
   const pending = pendingQuery.data;
   const records = pending?.maintenance ?? [];
@@ -58,6 +64,7 @@ export default function MaintenanceScreen() {
     setPaymentError(null);
     setMethod("upi");
     setSelectedRecord(record);
+    paymentKeyRef.current = createPaymentIdempotencyKey();
     setConfirmVisible(true);
   };
 
@@ -69,6 +76,7 @@ export default function MaintenanceScreen() {
     setConfirmVisible(false);
     setSelectedRecord(null);
     setPaymentError(null);
+    paymentKeyRef.current = null;
   };
 
   const confirmPayment = () => {
@@ -81,7 +89,7 @@ export default function MaintenanceScreen() {
     setPaymentError(null);
 
     payMutation.mutate(
-      { id: record._id, paymentMethod: method },
+      { id: record._id, paymentMethod: method, idempotencyKey: paymentKeyRef.current ?? createPaymentIdempotencyKey() },
       {
         onSuccess: (result) => {
           setConfirmVisible(false);
@@ -96,6 +104,7 @@ export default function MaintenanceScreen() {
             periodLabel: formatMonth(record.dueDate),
           });
           setReceiptVisible(true);
+          paymentKeyRef.current = null;
           void pendingQuery.refetch();
         },
         onError: (error) => {

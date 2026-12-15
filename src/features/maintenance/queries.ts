@@ -49,10 +49,12 @@ export function usePayMaintenance() {
     mutationFn: ({
       id,
       paymentMethod,
+      idempotencyKey,
     }: {
       id: string;
       paymentMethod: PaymentMethod;
-    }) => payMaintenance(id, paymentMethod),
+      idempotencyKey?: string;
+    }) => payMaintenance(id, paymentMethod, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: maintenanceKeys.all });
       queryClient.invalidateQueries({ queryKey: ["payments"] });

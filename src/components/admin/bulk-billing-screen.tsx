@@ -7,7 +7,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -40,6 +40,11 @@ const PERIOD_MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+function createBillingIdempotencyKey() {
+  return globalThis.crypto?.randomUUID?.() ??
+    `mobile-billing-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 function buildBillingPeriods(count = 18): { key: string; label: string }[] {
   const now = new Date();
@@ -85,6 +90,7 @@ export function BulkBillingScreen({ onBack }: { onBack: () => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [previewData, setPreviewData] = useState<EligibleBillingMember[] | null>(null);
   const [previewVisible, setPreviewVisible] = useState(false);
+  const generationKeyRef = useRef<string | null>(null);
 
   const users = useMemo(() => usersQuery.data?.members ?? [], [usersQuery.data]);
   const residents = useMemo(
@@ -153,7 +159,7 @@ export function BulkBillingScreen({ onBack }: { onBack: () => void }) {
     if (!validate()) return;
 
     try {
-      const result = await generateMutation.mutateAsync({ input: buildInput(true) });
+      const result = await generateMutation.mutateAsync({ input: buildInput(true), idempotencyKey: createBillingIdempotencyKey() });
       setPreviewData(result.eligible);
       setPreviewVisible(true);
     } catch (error) {
@@ -173,7 +179,9 @@ export function BulkBillingScreen({ onBack }: { onBack: () => void }) {
           text: "Generate",
           onPress: async () => {
             try {
-              const result = await generateMutation.mutateAsync({ input: buildInput(false) });
+              const idempotencyKey = generationKeyRef.current ?? createBillingIdempotencyKey();
+              generationKeyRef.current = idempotencyKey;
+              const result = await generateMutation.mutateAsync({ input: buildInput(false), idempotencyKey });
               const created = result.created.length;
               const skipped = result.skipped.length;
               setNotice(
@@ -184,6 +192,7 @@ export function BulkBillingScreen({ onBack }: { onBack: () => void }) {
               setSelectedResidents(new Set());
               setBaseAmount("");
               setReason("");
+              generationKeyRef.current = null;
             } catch (error) {
               Alert.alert("Generation failed", errorMessage(error));
             }

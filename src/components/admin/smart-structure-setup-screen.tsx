@@ -1,6 +1,6 @@
 import * as DocumentPicker from "expo-document-picker";
 import { CheckCircle2, ChevronRight, Download, FileSpreadsheet, History, Minus, Plus, Sparkles, Trash2, Upload, X } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { downloadStructureTemplate, executeStructureSetup, getStructureSetupHistory, previewExcel, previewStructure, type QuickBuildingInput, type SetupHistoryItem, type SetupMode, type SetupPreview, type SetupPreviewRow, type SetupResult } from "@/api/structure-setup";
@@ -34,6 +34,7 @@ export function SmartStructureSetupScreen({ onBack, onCompleted }: { onBack: () 
   const [history, setHistory] = useState<SetupHistoryItem[]>([]);
   const [result, setResult] = useState<SetupResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const executingRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -50,8 +51,8 @@ export function SmartStructureSetupScreen({ onBack, onCompleted }: { onBack: () 
     const counts = rows.reduce<Record<string, number>>((current, row) => { current[row.action] = (current[row.action] ?? 0) + 1; return current; }, {});
     return {
       buildings: new Set(rows.map((row) => row.buildingName).filter(Boolean)).size,
-      wings: new Set(rows.map((row) => `${row.buildingName}:${row.wingName}`).filter(Boolean)).size,
-      floors: new Set(rows.map((row) => row.floor).filter(Boolean)).size,
+      wings: new Set(rows.filter((row) => row.wingName).map((row) => `${row.buildingName}:${row.wingName}`)).size,
+      floors: new Set(rows.filter((row) => row.floor).map((row) => `${row.buildingName}:${row.wingName}:${row.floor}`)).size,
       flats: rows.length,
       valid: (counts.create ?? 0) + (counts.reuse ?? 0),
       create: counts.create ?? 0,
@@ -90,6 +91,7 @@ export function SmartStructureSetupScreen({ onBack, onCompleted }: { onBack: () 
       if (picked.canceled || !picked.assets[0]) return;
       const asset = picked.assets[0];
       if ((asset.size ?? 0) > 1_000_000) throw new Error("The Excel workbook must be 1 MB or smaller.");
+      if (!(asset.name ?? "").toLowerCase().endsWith(".xlsx")) throw new Error("Please choose an .xlsx workbook. Legacy .xls files are not supported.");
       setFileName(asset.name ?? "Selected workbook");
       setSource("excel_import");
       await showPreview(await previewExcel(asset.uri, asset.name ?? "society-structure.xlsx", mode));
@@ -116,13 +118,14 @@ export function SmartStructureSetupScreen({ onBack, onCompleted }: { onBack: () 
   }
 
   async function execute() {
-    if (!preview) return;
+    if (!preview || executingRef.current) return;
+    executingRef.current = true;
     setBusy(true); setFeedback();
     try {
       const output = await executeStructureSetup({ setupId: preview.setupId, idempotencyKey: preview.idempotencyKey, rows: editableRows() });
       setResult(output); setStage("result"); await loadHistory(); await onCompleted();
     } catch (caught) { setFeedback(`The operation may have completed on the server. Do not start a new setup; you can retry this same preview safely. ${errorMessage(caught)}`); }
-    finally { setBusy(false); }
+    finally { executingRef.current = false; setBusy(false); }
   }
 
   function excludeRow(index: number) { setRows((current) => current.filter((_, rowIndex) => rowIndex !== index)); setExcludedCount((current) => current + 1); }
@@ -154,4 +157,4 @@ function Metric({ label, value }: { label: string; value: string }) { const { co
 
 function PreviewRow({ row, colors, spacing, radius, onEdit, onExclude }: { row: SetupPreviewRow; colors: ReturnType<typeof useAppTheme>["colors"]; spacing: ReturnType<typeof useAppTheme>["spacing"]; radius: ReturnType<typeof useAppTheme>["radius"]; onEdit: (value: string) => void; onExclude: () => void }) { const tone = row.action === "create" ? "success" : row.action === "reuse" ? "info" : row.action === "invalid" ? "danger" : "warning"; return <Card style={{ gap: spacing.sm, padding: spacing.md }}><View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}><View style={{ flex: 1 }}><AppText variant="bodySmall" weight="700">{row.buildingName} · {row.wingName}</AppText><AppText variant="caption" color={colors.mutedForeground}>Row {row.rowNumber} · {row.bhkType}{row.carpetArea ? ` · ${row.carpetArea} sq ft` : ""}</AppText></View><Badge label={row.action} tone={tone} size="sm" /></View><View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}><TextInput value={row.flatNumber} onChangeText={onEdit} style={{ flex: 1, height: 42, borderWidth: 1, borderColor: colors.input, borderRadius: radius.sm, color: colors.foreground, paddingHorizontal: spacing.md, fontSize: 14 }} placeholder="Flat number" placeholderTextColor={colors.mutedForeground} /><Pressable accessibilityRole="button" accessibilityLabel="Exclude row" onPress={onExclude} style={{ padding: spacing.sm }}><X size={18} color={colors.destructive} /></Pressable></View>{row.errors.length ? <AppText variant="caption" color={colors.destructive}>{row.errors.join(" ")}</AppText> : null}</Card>; }
 
-function HistorySection({ history, colors, spacing, radius, onRefresh }: { history: SetupHistoryItem[]; colors: ReturnType<typeof useAppTheme>["colors"]; spacing: ReturnType<typeof useAppTheme>["spacing"]; radius: ReturnType<typeof useAppTheme>["radius"]; onRefresh: () => void }) { return <View style={{ gap: spacing.sm }}><View style={{ flexDirection: "row", alignItems: "center" }}><History size={16} color={colors.mutedForeground} /><AppText variant="label" weight="700" style={{ flex: 1, marginLeft: spacing.sm }}>Recent setup history</AppText><Pressable accessibilityRole="button" accessibilityLabel="Refresh setup history" onPress={onRefresh}><AppText variant="caption" color={colors.primary}>Refresh</AppText></Pressable></View>{history.length === 0 ? <AppText variant="caption" color={colors.mutedForeground}>No setup operations recorded yet.</AppText> : history.slice(0, 5).map((item) => <View key={item._id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md }}><View style={{ flex: 1 }}><AppText variant="bodySmall" weight="600">{item.source === "excel_import" ? "Excel import" : "Quick setup"}</AppText><AppText variant="caption" color={colors.mutedForeground}>{new Date(item.createdAt).toLocaleString()}</AppText></View><Badge label={item.status} tone={item.status === "completed" ? "success" : item.status === "failed" ? "danger" : "warning"} size="sm" /></View>)}</View>; }
+function HistorySection({ history, colors, spacing, radius, onRefresh }: { history: SetupHistoryItem[]; colors: ReturnType<typeof useAppTheme>["colors"]; spacing: ReturnType<typeof useAppTheme>["spacing"]; radius: ReturnType<typeof useAppTheme>["radius"]; onRefresh: () => void }) { return <View style={{ gap: spacing.sm }}><View style={{ flexDirection: "row", alignItems: "center" }}><History size={16} color={colors.mutedForeground} /><AppText variant="label" weight="700" style={{ flex: 1, marginLeft: spacing.sm }}>Recent setup history</AppText><Pressable accessibilityRole="button" accessibilityLabel="Refresh setup history" onPress={onRefresh}><AppText variant="caption" color={colors.primary}>Refresh</AppText></Pressable></View>{history.length === 0 ? <AppText variant="caption" color={colors.mutedForeground}>No setup operations recorded yet.</AppText> : history.slice(0, 5).map((item) => <View key={item._id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md }}><View style={{ flex: 1 }}><AppText variant="bodySmall" weight="600">{item.source === "excel_import" ? "Excel import" : "Quick setup"}</AppText><AppText variant="caption" color={colors.mutedForeground}>{new Date(item.createdAt).toLocaleString()} · {item.mode === "valid_only" ? "Valid rows only" : "Block all"}</AppText>{item.summary ? <AppText variant="caption" color={colors.mutedForeground}>{typeof item.summary.flatsCreated === "number" ? `${item.summary.flatsCreated} created · ${item.summary.reused ?? 0} reused · ${item.summary.skipped ?? 0} skipped` : `${item.summary.create ?? 0} to create · ${item.summary.reuse ?? 0} existing · ${(item.summary.invalid ?? 0) + (item.summary.duplicate ?? 0)} blocked`}</AppText> : null}</View><Badge label={item.status} tone={item.status === "completed" ? "success" : item.status === "failed" ? "danger" : "warning"} size="sm" /></View>)}</View>; }

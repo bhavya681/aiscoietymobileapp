@@ -42,14 +42,16 @@ export async function getInvoice(id: string): Promise<InvoiceResponse> {
 
 export async function payMaintenance(
   id: string,
-  paymentMethod: PaymentMethod
+  paymentMethod: PaymentMethod,
+  idempotencyKey?: string,
 ): Promise<PaymentResponse & { message?: string }> {
   const response = await api.post<ApiEnvelope<PaymentResponse>>(
     `/maintenance/pay/${id}`,
     {
       paymentMethod,
       confirmation: true,
-    }
+    },
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
   );
 
   return {
