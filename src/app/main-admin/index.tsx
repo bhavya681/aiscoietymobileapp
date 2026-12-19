@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
+import AdminScreen from "@/app/admin";
 
 export default function MainAdminScreen() {
-  return <Redirect href="/admin" />;
+  return <AdminScreen initialMode="platform" />;
 }

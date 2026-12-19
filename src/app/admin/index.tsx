@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import {
   Activity,
@@ -11,6 +11,7 @@ import {
   HeartPulse,
   History,
   Home,
+  Layers3,
   LayoutDashboard,
   ReceiptText,
   RotateCcw,
@@ -55,6 +56,7 @@ import { SocietySettingsScreen } from "@/components/admin/society-settings-scree
 import { SocietyStructureScreen } from "@/components/admin/society-structure-screen";
 import { AssociationRequestsScreen } from "@/components/admin/association-requests-screen";
 import { MaintenanceConfigScreen } from "@/components/admin/maintenance-config-screen";
+import { MaintenancePricingScreen } from "@/components/admin/maintenance-pricing-screen";
 import { AdminTransferScreen } from "@/components/admin/admin-transfer-screen";
 import { SecurityScreen } from "@/components/admin/security-screen";
 import { RoleApplicationsScreen } from "@/components/admin/role-applications-screen";
@@ -94,7 +96,7 @@ import {
   maintenanceStatusMeta,
 } from "@/utils/format";
 
-type SocietyTabKey = "overview" | "ledger" | "bills" | "payments" | "residents" | "structure" | "assignments" | "roleApplications" | "financeControls" | "security" | "maintenanceConfig" | "transfer" | "bulk" | "flatBilling" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts" | "settings";
+type SocietyTabKey = "overview" | "ledger" | "bills" | "payments" | "residents" | "structure" | "assignments" | "roleApplications" | "financeControls" | "security" | "maintenanceConfig" | "pricing" | "transfer" | "bulk" | "flatBilling" | "interest" | "penalty" | "reports" | "financialPeriods" | "audit" | "charts" | "settings";
 type PlatformTabKey = "dashboard" | "societies" | "payments" | "bills" | "interest" | "waivers" | "reversals" | "auditLogs" | "activity" | "alerts" | "analytics" | "users" | "health" | "settings";
 type TabKey = SocietyTabKey | PlatformTabKey;
 type AdminMode = "resident" | "society" | "platform";
@@ -115,6 +117,7 @@ const SOCIETY_TABS: (SocietyOverviewTab & { key: SocietyTabKey })[] = [
   { key: "financeControls", label: "Finance controls", icon: Wallet },
   { key: "security", label: "Security & Watchmen", icon: ShieldCheck },
   { key: "maintenanceConfig", label: "Maintenance rates", icon: ReceiptText },
+  { key: "pricing", label: "Pricing plans", icon: Layers3 },
   { key: "transfer", label: "Transfer admin", icon: User },
   { key: "bulk", label: "Bulk billing", icon: ReceiptText },
   { key: "flatBilling", label: "Flat billing", icon: Home },
@@ -162,12 +165,17 @@ function compactCurrency(value: number): string {
   return formatCurrency(value, { compactZero: true });
 }
 
-export default function AdminScreen() {
+export default function AdminScreen({ initialMode }: { initialMode?: AdminMode } = {}) {
   const router = useRouter();
+  const routeParams = useLocalSearchParams<{ mode?: string }>();
   const { colors, spacing, radius } = useAppTheme();
   const me = useAuthStore((state) => state.user);
-  const adminMode = useAuthStore((state) => state.adminMode);
+  const persistedAdminMode = useAuthStore((state) => state.adminMode);
   const setAdminMode = useAuthStore((state) => state.setAdminMode);
+  const routeMode: AdminMode | undefined = routeParams.mode === "society" || routeParams.mode === "platform" || routeParams.mode === "resident"
+    ? routeParams.mode
+    : undefined;
+  const adminMode = initialMode ?? routeMode ?? persistedAdminMode;
   const canManage = canManageActiveSociety(me);
   const platformAdmin = isPlatformAdmin(me);
   const myRole = getActiveMembershipRole(me);
@@ -182,6 +190,13 @@ export default function AdminScreen() {
   const handleModeChange = (next: AdminMode) => {
     setTab(next === "platform" ? "dashboard" : "overview");
     setAdminMode(next);
+    if (next === "society") {
+      router.replace("/admin?mode=society");
+    } else if (next === "platform") {
+      router.replace("/main-admin");
+    } else {
+      router.replace("/admin");
+    }
   };
 
   useEffect(() => {
@@ -567,6 +582,10 @@ export default function AdminScreen() {
         <MaintenanceConfigScreen onBack={() => setTab("overview")} />
       </Screen>
     );
+  }
+
+  if (tab === "pricing") {
+    return <MaintenancePricingScreen onBack={() => setTab("overview")} />;
   }
 
   if (tab === "transfer") {

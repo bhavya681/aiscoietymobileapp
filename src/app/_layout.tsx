@@ -69,6 +69,7 @@ function RootNavigator() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="invoice/[id]" />
         <Stack.Screen name="admin/index" />
+        <Stack.Screen name="main-admin/index" />
         <Stack.Screen name="watchman" />
         <Stack.Screen name="security-visitors" />
         <Stack.Screen name="role-applications" />
