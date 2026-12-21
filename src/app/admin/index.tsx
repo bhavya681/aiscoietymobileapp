@@ -87,7 +87,7 @@ import {
   useUpdateUserRole,
 } from "@/features/admin/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, canUseSocietyWorkspace, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import type { AdminMaintenanceRecord, AdminUser, MemberLookupUser } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import {
@@ -147,6 +147,20 @@ const PLATFORM_TABS: { key: PlatformTabKey; label: string; icon: any }[] = [
   { key: "settings", label: "Settings", icon: ShieldAlert },
 ];
 
+function societyTabsForRole(role: ReturnType<typeof getActiveMembershipRole>) {
+  if (role === "owner" || role === "admin") return SOCIETY_TABS;
+  if (role === "chairman" || role === "secretary") return SOCIETY_TABS.filter((item) => item.key !== "transfer");
+  const allowed: Record<string, SocietyTabKey[]> = {
+    treasurer: ["overview", "bills", "payments", "financeControls", "pricing", "interest", "penalty", "reports", "charts", "security", "audit"],
+    accountant: ["overview", "ledger", "bills", "payments", "financeControls", "maintenanceConfig", "pricing", "bulk", "flatBilling", "interest", "penalty", "reports", "charts", "audit"],
+    internal_auditor: ["overview", "reports", "charts", "audit"],
+    external_auditor: ["overview", "reports", "charts", "audit"],
+    watchman: ["security"],
+  };
+  const keys = new Set(allowed[role ?? ""] ?? []);
+  return SOCIETY_TABS.filter((item) => keys.has(item.key));
+}
+
 const STATUS_FILTERS = [
   { key: "all" as const, label: "All" },
   { key: "open" as const, label: "Open" },
@@ -188,7 +202,7 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
   const [notice, setNotice] = useState<string | null>(null);
 
   const handleModeChange = (next: AdminMode) => {
-    setTab(next === "platform" ? "dashboard" : "overview");
+    setTab(next === "platform" ? "dashboard" : next === "society" ? (societyTabsForRole(myRole)[0]?.key ?? "overview") : "overview");
     setAdminMode(next);
     if (next === "society") {
       router.replace("/admin?mode=society");
@@ -199,20 +213,21 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
     }
   };
 
+  const societyWorkspace = adminMode === "society" && canUseSocietyWorkspace(me);
+
   useEffect(() => {
-    if (me && !canManage && !platformAdmin) {
+    if (me && adminMode === "society" && !societyWorkspace && !platformAdmin) {
       router.replace("/(tabs)");
     }
-  }, [canManage, me, platformAdmin, router]);
+  }, [adminMode, me, platformAdmin, router, societyWorkspace]);
 
-  const societyWorkspace = adminMode === "society" && canManage;
-  const usersQuery = useAdminUsers(societyWorkspace);
-  const maintenanceQuery = useAdminMaintenance(societyWorkspace);
+  const usersQuery = useAdminUsers(societyWorkspace && canManage);
+  const maintenanceQuery = useAdminMaintenance(societyWorkspace && canManage);
   const createMutation = useCreateMaintenance();
   const roleMutation = useUpdateUserRole();
   const deleteMutation = useDeleteUser();
 
-  const societyTabs = SOCIETY_TABS;
+  const societyTabs = useMemo(() => societyTabsForRole(myRole), [myRole]);
   
   let currentTabs: { key: TabKey; label: string; icon?: any }[];
   
@@ -383,7 +398,7 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
           <AdminModeSelector
             currentMode={adminMode}
             onChange={handleModeChange}
-            isSocietyAdmin={canManage}
+            isSocietyAdmin={canUseSocietyWorkspace(me)}
             isPlatformAdmin={platformAdmin}
             activeSociety={me?.activeSociety}
             societyCount={me?.societies?.length ?? 0}
@@ -492,7 +507,7 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
           <AdminModeSelector
             currentMode={adminMode}
             onChange={handleModeChange}
-            isSocietyAdmin={canManage}
+            isSocietyAdmin={canUseSocietyWorkspace(me)}
             isPlatformAdmin={platformAdmin}
             activeSociety={me?.activeSociety}
             societyCount={me?.societies?.length ?? 0}
@@ -807,7 +822,7 @@ function SocietyAdminContent({
         <AdminModeSelector
           currentMode={adminMode}
           onChange={setAdminMode}
-          isSocietyAdmin={canManage}
+          isSocietyAdmin={canUseSocietyWorkspace(me)}
           isPlatformAdmin={platformAdmin}
           activeSociety={me?.activeSociety}
           societyCount={me?.societies?.length ?? 0}

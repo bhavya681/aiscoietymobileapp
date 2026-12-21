@@ -43,7 +43,7 @@ export function MaintenanceConfigScreen({ onBack }: { onBack: () => void }) {
   const save = () => {
     const amountPaise = Math.round(Number(amount) * 100);
     if (!Number.isFinite(amountPaise) || amountPaise < 0 || !bhkType.trim() || (scope !== "society" && !scopeId.trim())) return;
-    create.mutate({ scope, scopeId: scope === "society" ? undefined : scopeId.trim(), bhkType: bhkType.trim(), amountPaise, effectiveFrom }, { onSuccess: () => { setNotice("Maintenance rate saved."); setVisible(false); setAmount(""); }, onError: (error) => setNotice(errorMessage(error)) });
+    create.mutate({ scope, scopeId: scope === "society" ? undefined : scopeId.trim(), bhkType: bhkType.trim(), amount: amountPaise / 100, effectiveFrom }, { onSuccess: () => { setNotice("Maintenance rate saved."); setVisible(false); setAmount(""); }, onError: (error) => setNotice(errorMessage(error)) });
   };
 
   return <ScrollScreen refreshing={query.isRefetching} onRefresh={() => query.refetch()} header={<ScreenHeader showBack title="Maintenance rates" eyebrow="Administration" subtitle="Set overrides without changing existing bills." onBack={onBack} right={<Button label="Add rate" icon={Plus} size="sm" fullWidth={false} onPress={() => setVisible(true)} />} />}>

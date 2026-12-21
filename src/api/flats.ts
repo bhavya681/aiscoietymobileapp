@@ -3,7 +3,9 @@ import type {
   ApiEnvelope,
   AssociationRelationship,
   FlatAssociation,
+  FlatCreateInput,
   MaintenanceConfiguration,
+  MaintenanceCreateInput,
   MyFlatsResponse,
   SocietyBuilding,
   SocietyFlat,
@@ -106,7 +108,9 @@ export async function deleteWing(wingId: string) {
 
 export async function createFlats(
   wingId: string,
-  input: { number: string; bhkType: string; carpetArea?: number } | { flats: { number: string; bhkType: string; carpetArea?: number }[] }
+  input:
+    | FlatCreateInput
+    | { flats: FlatCreateInput[]; maintenance?: MaintenanceCreateInput }
 ) {
   const response = await api.post<ApiEnvelope<{ flats: SocietyFlat[] }>>(
     `/society-structure/wings/${wingId}/flats`,
@@ -117,7 +121,19 @@ export async function createFlats(
 
 export async function updateFlat(
   flatId: string,
-  input: { number?: string; bhkType?: string; carpetArea?: number; status?: SocietyFlat["status"]; active?: boolean }
+  input: {
+    number?: string;
+    bhkType?: string;
+    carpetArea?: number;
+    builtupArea?: number;
+    occupancyStatus?: SocietyFlat["occupancyStatus"];
+    parkingAvailable?: boolean;
+    parkingSlots?: number;
+    parkingType?: string | null;
+    parkingNumber?: string | null;
+    status?: SocietyFlat["status"];
+    active?: boolean;
+  }
 ) {
   const response = await api.patch<ApiEnvelope<{ flat: SocietyFlat }>>(
     `/society-structure/flats/${flatId}`,
@@ -141,7 +157,11 @@ export async function createMaintenanceConfiguration(input: {
   scope: MaintenanceConfiguration["scope"];
   scopeId?: string;
   bhkType: string;
-  amountPaise: number;
+  amount: number;
+  calculationType?: MaintenanceConfiguration["calculationType"];
+  areaBasis?: MaintenanceConfiguration["areaBasis"];
+  parkingChargePerSlot?: number;
+  rentalSurchargePercent?: number;
   effectiveFrom: string;
 }) {
   const response = await api.post<ApiEnvelope<{ configuration: MaintenanceConfiguration }>>(

@@ -22,6 +22,11 @@ export type QuickWingInput = {
   excludedNumbers?: string;
   bhkType?: string;
   carpetArea?: number | string;
+  builtupArea?: number | string;
+  occupancyStatus?: string;
+  parkingAvailable?: boolean | string;
+  parkingSlots?: number | string;
+  parkingType?: string;
 };
 
 export type QuickBuildingInput = {
@@ -37,7 +42,22 @@ export type SetupPreviewRow = {
   flatNumber: string;
   bhkType: string;
   carpetArea?: number | null;
+  builtupArea?: number | null;
+  occupancyStatus?: string;
+  parkingAvailable?: boolean;
+  parkingSlots?: number;
+  parkingType?: string;
+  parkingNumber?: string;
   floor?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+  maintenanceEnabled?: boolean;
+  maintenanceCalculationType?: "fixed" | "per_sqft";
+  maintenanceAreaBasis?: "carpet" | "builtup";
+  maintenanceAmount?: number | null;
+  maintenanceParkingChargePerSlot?: number | null;
+  maintenanceRentalSurchargePercent?: number | null;
+  maintenanceEffectiveFrom?: string | null;
   action: "create" | "reuse" | "invalid" | "duplicate";
   errors: string[];
 };

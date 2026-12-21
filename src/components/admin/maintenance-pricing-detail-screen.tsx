@@ -55,7 +55,8 @@ function conditionSummary(conditions: PricingRule["conditions"]): string {
   if (conditions.areaMin != null || conditions.areaMax != null) {
     const min = conditions.areaMin != null ? `${conditions.areaMin} sq ft` : "any";
     const max = conditions.areaMax != null ? `${conditions.areaMax} sq ft` : "any";
-    parts.push(`Area: ${min} – ${max}`);
+    const basis = conditions.areaBasis === "builtup" ? "Built-up" : conditions.areaBasis === "carpet" ? "Carpet" : "Stored/default";
+    parts.push(`${basis} area: ${min} – ${max}`);
   }
   if (conditions.parkingAvailable && conditions.parkingAvailable !== "any") {
     parts.push(`Parking: ${conditions.parkingAvailable ? "required" : "not required"}`);

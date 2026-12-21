@@ -29,7 +29,7 @@ import { MetricTile } from "@/components/dashboard/metric-tile";
 import { useAdminCharts, useAdminSummary, useFinancialSummary } from "@/features/admin/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type { AdminMode } from "@/store/auth-store";
-import { canManageActiveSociety, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canManageActiveSociety, canUseSocietyWorkspace, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency } from "@/utils/format";
 
@@ -120,7 +120,7 @@ export function SocietyOverviewScreen({
       <ScreenHeader padded showBack eyebrow="Society Administration" title={societyName} subtitle="Manage this society only" onBack={onBack} />
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.huge, gap: spacing.lg }}>
         {onModeChange ? (
-          <AdminModeSelector currentMode={currentMode} onChange={onModeChange} isSocietyAdmin={canManage} isPlatformAdmin={platformAdmin} activeSociety={me?.activeSociety} societyCount={me?.societies?.length ?? 0} />
+          <AdminModeSelector currentMode={currentMode} onChange={onModeChange} isSocietyAdmin={canUseSocietyWorkspace(me)} isPlatformAdmin={platformAdmin} activeSociety={me?.activeSociety} societyCount={me?.societies?.length ?? 0} />
         ) : null}
 
         <AdminNavigation

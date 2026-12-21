@@ -186,7 +186,12 @@ export function getActiveMembershipRole(user: Profile | null): MembershipRole | 
 
 export function canManageActiveSociety(user: Profile | null): boolean {
   const role = getActiveMembershipRole(user);
-  return role === "owner" || role === "admin";
+  return role === "owner" || role === "admin" || role === "chairman" || role === "secretary";
+}
+
+export function canUseSocietyWorkspace(user: Profile | null): boolean {
+  const role = getActiveMembershipRole(user);
+  return Boolean(role && role !== "resident" && role !== "watchman");
 }
 
 export function isPlatformAdmin(user: Profile | null): boolean {

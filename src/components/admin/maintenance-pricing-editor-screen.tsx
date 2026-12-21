@@ -54,6 +54,7 @@ type RuleDraft = {
   effectiveFrom: string;
   effectiveTo: string;
   flatType: string;
+  areaBasis: "auto" | "carpet" | "builtup";
   areaMin: string;
   areaMax: string;
   parkingAvailable: "any" | "yes" | "no";
@@ -112,6 +113,7 @@ function emptyRule(): RuleDraft {
     effectiveFrom: today(),
     effectiveTo: "",
     flatType: "any",
+    areaBasis: "carpet",
     areaMin: "",
     areaMax: "",
     parkingAvailable: "any",
@@ -123,7 +125,7 @@ function emptyRule(): RuleDraft {
     baseAmount: "",
     perSqftRate: "",
     additionalCharge: "",
-    isDefault: true,
+    isDefault: false,
   };
 }
 
@@ -202,6 +204,7 @@ function parseOccupancy(value: string): Occupancy | Occupancy[] | "any" {
 function conditionsFromDraft(rule: RuleDraft): RuleConditions {
   return {
     flatType: parseList(rule.flatType),
+    ...(rule.areaBasis !== "auto" ? { areaBasis: rule.areaBasis } : {}),
     areaMin: numberOrNull(rule.areaMin),
     areaMax: numberOrNull(rule.areaMax),
     areaMinExclusive: false,
@@ -302,6 +305,10 @@ function formFromDetail(
         : rule.conditions.flatType === "any"
           ? "any"
           : rule.conditions.flatType ?? "any",
+      areaBasis:
+        rule.conditions.areaBasis === "carpet" || rule.conditions.areaBasis === "builtup"
+          ? rule.conditions.areaBasis
+          : "auto",
       areaMin: rule.conditions.areaMin != null ? String(rule.conditions.areaMin) : "",
       areaMax: rule.conditions.areaMax != null ? String(rule.conditions.areaMax) : "",
       parkingAvailable:
@@ -394,14 +401,27 @@ export function MaintenancePricingEditorScreen({
   }
 
   const addRule = () => {
-    setRuleEditor({ ...emptyRule(), _id: `new-${Date.now()}` });
+    setRuleEditor({ ...emptyRule(), _id: `new-${form.rules.length + 1}`, isDefault: form.rules.length === 0 });
+  };
+
+  const duplicateRule = (rule: RuleDraft) => {
+    setRuleEditor({
+      ...rule,
+      _id: `new-${rule._id ?? "copy"}-${form.rules.length + 1}`,
+      isNew: true,
+      isDefault: false,
+      name: `${rule.name || "Area slab"} copy`,
+    });
   };
 
   const saveRule = (rule: RuleDraft) => {
     setForm((current) => {
-      const rules = current.rules.some((item) => item._id === rule._id)
+      const nextRules = current.rules.some((item) => item._id === rule._id)
         ? current.rules.map((item) => (item._id === rule._id ? rule : item))
         : [...current.rules, rule];
+      const rules = rule.isDefault
+        ? nextRules.map((item) => ({ ...item, isDefault: item._id === rule._id }))
+        : nextRules;
       const defaultRuleId = rules.some((item) => item.isDefault)
         ? rules.find((item) => item.isDefault)?._id ?? null
         : current.defaultRuleId;
@@ -525,8 +545,11 @@ export function MaintenancePricingEditorScreen({
         <Card style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
             <AppText variant="body" weight="700">Rules</AppText>
-            <Button label="Add rule" icon={Plus} size="sm" variant="secondary" onPress={addRule} />
+            <Button label="Add area slab" icon={Plus} size="sm" variant="secondary" onPress={addRule} />
           </View>
+          <AppText variant="caption" color={colors.mutedForeground}>
+            Add one slab for each BHK/RK + area + parking combination. Duplicate a slab to create the next range quickly.
+          </AppText>
           {form.rules.length === 0 ? (
             <EmptyState
               icon={AlertTriangle}
@@ -540,6 +563,7 @@ export function MaintenancePricingEditorScreen({
                 key={rule._id ?? `new-${index}`}
                 rule={rule}
                 onEdit={() => setRuleEditor(rule)}
+                onDuplicate={() => duplicateRule(rule)}
                 onDelete={() => rule._id && deleteRule(rule._id)}
               />
             ))
@@ -676,10 +700,12 @@ export function MaintenancePricingEditorScreen({
 function RuleDraftRow({
   rule,
   onEdit,
+  onDuplicate,
   onDelete,
 }: {
   rule: RuleDraft;
   onEdit: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
 }) {
   const { colors } = useAppTheme();
@@ -690,6 +716,7 @@ function RuleDraftRow({
       </AppText>
       <AppText variant="caption" color={colors.mutedForeground}>
         {rule.flatType !== "any" ? `Type: ${rule.flatType}` : "All types"}
+        {rule.areaMin || rule.areaMax ? ` · ${rule.areaBasis === "builtup" ? "Built-up" : rule.areaBasis === "carpet" ? "Carpet" : "Stored"} area` : ""}
         {rule.areaMin || rule.areaMax ? ` · Area ${rule.areaMin || "0"}–${rule.areaMax || "∞"}` : ""}
         {rule.occupancy !== "any" ? ` · ${rule.occupancy}` : ""}
       </AppText>
@@ -699,6 +726,7 @@ function RuleDraftRow({
         {rule.enabled ? null : <Badge label="Disabled" tone="neutral" />}
         <View style={{ flexDirection: "row", marginLeft: "auto" }}>
           <Button label="Edit" size="sm" variant="ghost" onPress={onEdit} />
+          <Button label="Duplicate" size="sm" variant="ghost" onPress={onDuplicate} />
           <Button label="Delete" size="sm" variant="ghost" onPress={onDelete} />
         </View>
       </View>
@@ -821,6 +849,15 @@ function RuleEditorSheet({
 
       <AppText variant="label" weight="600">Conditions</AppText>
       <TextField label="Flat types (comma separated, or any)" value={rule.flatType} onChangeText={(value) => update({ flatType: value })} placeholder="2 BHK, 3 BHK" />
+      <SegmentedControl
+        options={[
+          { key: "carpet", label: "Carpet area" },
+          { key: "builtup", label: "Built-up area" },
+          { key: "auto", label: "Stored/default" },
+        ]}
+        value={rule.areaBasis}
+        onChange={(value) => update({ areaBasis: value })}
+      />
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
           <TextField label="Area min (sq ft)" value={rule.areaMin} onChangeText={(value) => update({ areaMin: value })} keyboardType="decimal-pad" placeholder="0" />

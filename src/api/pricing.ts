@@ -4,6 +4,7 @@ import type { ApiEnvelope } from "@/types/api";
 export type PlanStatus = "draft" | "active" | "inactive";
 export type VersionStatus = "draft" | "active" | "superseded" | "inactive";
 export type AmountMode = "fixed" | "per_sqft";
+export type PricingAreaBasis = "carpet" | "builtup";
 export type RentalMode = "percentage" | "fixed";
 export type RentalBasis =
   | "base"
@@ -33,6 +34,7 @@ export const RENTAL_BASES: RentalBasis[] = [
 
 export type RuleConditions = {
   flatType?: string | string[] | "any" | null;
+  areaBasis?: PricingAreaBasis | null;
   areaMin?: number | null;
   areaMax?: number | null;
   areaMinExclusive?: boolean;

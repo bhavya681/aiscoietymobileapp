@@ -280,6 +280,29 @@ export type AssociationRelationship =
   | "authorized_occupant";
 export type AssociationStatus = "pending" | "approved" | "rejected";
 
+export type Occupancy = "owner_occupied" | "rented" | "vacant" | "unknown";
+
+export type FlatCreateInput = {
+  number: string;
+  bhkType: string;
+  carpetArea?: number | null;
+  builtupArea?: number | null;
+  occupancyStatus?: Occupancy | null;
+  parkingAvailable?: boolean | null;
+  parkingSlots?: number | null;
+  parkingType?: string | null;
+  parkingNumber?: string | null;
+};
+
+export type MaintenanceCreateInput = {
+  enabled: boolean;
+  calculationType: "fixed" | "per_sqft";
+  areaBasis?: "carpet" | "builtup" | null;
+  amount: number;
+  parkingChargePerSlot?: number;
+  rentalSurchargePercent?: number;
+};
+
 export type SocietyFlat = {
   _id: string;
   societyId?: string;
@@ -288,8 +311,14 @@ export type SocietyFlat = {
   number: string;
   bhkType: string;
   carpetArea?: number | null;
+  builtupArea?: number | null;
+  occupancyStatus?: Occupancy | null;
   status: FlatStatus;
   active: boolean;
+  parkingAvailable?: boolean | null;
+  parkingSlots?: number | null;
+  parkingType?: string | null;
+  parkingNumber?: string | null;
 };
 
 export type SocietyWing = {
@@ -345,6 +374,11 @@ export type MaintenanceConfiguration = {
   scopeId?: string | null;
   bhkType: string;
   amountPaise: number;
+  amount?: number | null;
+  calculationType?: "fixed" | "per_sqft" | null;
+  areaBasis?: "carpet" | "builtup" | null;
+  parkingChargePerSlot?: number | null;
+  rentalSurchargePercent?: number | null;
   effectiveFrom: string;
   effectiveTo?: string | null;
   createdAt?: string;
@@ -356,6 +390,7 @@ export type GenerateFlatBillsInput = {
   reason?: string;
   amount?: number;
   flatIds?: string[];
+  usePricing?: boolean;
 };
 
 export type GenerateFlatBillsResponse = {
