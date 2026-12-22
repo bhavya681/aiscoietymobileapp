@@ -18,9 +18,9 @@ import { SegmentedControl } from "@/components/common/segmented-control";
 import { useFlatAssociations, useMyFlats, useRequestFlatAssociation, useSetActiveFlat, useSocietyHierarchy } from "@/features/flat-queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuthStore } from "@/store/auth-store";
-import type { AssociationRelationship, MyFlat, SocietyFlat } from "@/types/api";
+import type { AssociationRelationship, MaintenanceRecord, MyFlat, SocietyFlat } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
-import { formatDate, titleCase } from "@/utils/format";
+import { formatCurrency, formatDate, titleCase } from "@/utils/format";
 
 const RELATIONSHIPS: { key: AssociationRelationship; label: string }[] = [
   { key: "owner", label: "Owner" },
@@ -53,6 +53,11 @@ export default function MyFlatsScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const approvedFlats = flatsQuery.data?.flats ?? [];
+  const maintenanceByFlat = new Map<string, MaintenanceRecord[]>();
+  for (const record of flatsQuery.data?.maintenance ?? []) {
+    if (!record.flatId) continue;
+    maintenanceByFlat.set(record.flatId, [...(maintenanceByFlat.get(record.flatId) ?? []), record]);
+  }
   const associations = associationsQuery.data ?? flatsQuery.data?.associations ?? [];
   const storedActiveFlatId = user?.activeFlatId;
   const activeFlatId = storedActiveFlatId && approvedFlats.some((flat) => flat.flatId._id === storedActiveFlatId)
@@ -112,7 +117,7 @@ export default function MyFlatsScreen() {
         ) : (
           <View style={{ gap: spacing.md }}>
             {approvedFlats.map((flat) => (
-              <FlatCard key={flat._id} flat={flat} active={flat.flatId._id === activeFlatId} switching={setActive.isPending && setActive.variables === flat.flatId._id} onSelect={() => {
+              <FlatCard key={flat._id} flat={flat} maintenance={maintenanceByFlat.get(flat.flatId._id) ?? []} active={flat.flatId._id === activeFlatId} switching={setActive.isPending && setActive.variables === flat.flatId._id} onSelect={() => {
                 if (flat.flatId._id === activeFlatId || setActive.isPending) return;
                 setActive.mutate(flat.flatId._id, { onSuccess: async () => { await refreshProfile(); setNotice(`Flat ${flat.flatId.number} is now active.`); } });
               }} onPayments={() => router.push("/(tabs)/payments")} />
@@ -151,7 +156,7 @@ export default function MyFlatsScreen() {
   );
 }
 
-function FlatCard({ flat, active, switching, onSelect, onPayments }: { flat: MyFlat; active: boolean; switching: boolean; onSelect: () => void; onPayments: () => void }) {
+function FlatCard({ flat, maintenance, active, switching, onSelect, onPayments }: { flat: MyFlat; maintenance: MaintenanceRecord[]; active: boolean; switching: boolean; onSelect: () => void; onPayments: () => void }) {
   const { colors, spacing, radius } = useAppTheme();
   const parts = flatParts(flat);
   return (
@@ -162,6 +167,7 @@ function FlatCard({ flat, active, switching, onSelect, onPayments }: { flat: MyF
         <Badge label={active ? "Active" : titleCase(flat.flatId.status)} tone={active ? "success" : "neutral"} />
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}><AppText variant="caption" color={colors.mutedForeground}>{titleCase(flat.relationship)}</AppText><AppText variant="caption" color={colors.mutedForeground}>{flat.isPrimary ? "Primary occupant" : "Associated flat"}</AppText></View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}><AppText variant="caption" color={colors.mutedForeground}>Pending maintenance</AppText><AppText variant="bodySmall" weight="700" color={maintenance.some((item) => item.status === "pending" || item.status === "overdue") ? colors.warning : colors.success}>{maintenance.length > 0 ? formatCurrency(maintenance.reduce((sum, item) => sum + Number(item.pendingAmount ?? 0), 0)) : "No current bill"}</AppText></View>
       <View style={{ flexDirection: "row", gap: spacing.sm }}><Button label={active ? "Current flat" : "Make active"} icon={active ? Check : Home} size="sm" variant={active ? "secondary" : "primary"} onPress={onSelect} loading={switching} disabled={active || switching} /><Button label="Payments" icon={RefreshCw} size="sm" variant="outline" onPress={onPayments} /></View>
     </Card>
   );

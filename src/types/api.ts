@@ -82,7 +82,12 @@ export type AuthUser = {
 export type MaintenanceRecord = {
   _id: string;
   userId: string;
+  societyId?: string | null;
   billId?: string | null;
+  flatId?: string | null;
+  flatNumber?: string | null;
+  buildingName?: string | null;
+  wingName?: string | null;
   billingPeriod?: string;
   monthlyAmount: number;
   pendingAmount: number;
@@ -377,6 +382,7 @@ export type MaintenanceConfiguration = {
   amount?: number | null;
   calculationType?: "fixed" | "per_sqft" | null;
   areaBasis?: "carpet" | "builtup" | null;
+  parkingChargePerSlotPaise?: number | null;
   parkingChargePerSlot?: number | null;
   rentalSurchargePercent?: number | null;
   effectiveFrom: string;

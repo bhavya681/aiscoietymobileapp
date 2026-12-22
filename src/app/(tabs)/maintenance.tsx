@@ -5,7 +5,7 @@ import {
   ReceiptText,
   ShieldCheck,
 } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AlertBanner } from "@/components/common/alert-banner";
@@ -56,7 +56,8 @@ export default function MaintenanceScreen() {
   const paymentKeyRef = useRef<string | null>(null);
 
   const pending = pendingQuery.data;
-  const records = pending?.maintenance ?? [];
+  const records = useMemo(() => pending?.maintenance ?? [], [pending?.maintenance]);
+  const flatGroups = useMemo(() => groupByFlat(records), [records]);
   const overdueCount = records.filter((record) => record.status === "overdue").length;
 
   const openPayment = (record: MaintenanceRecord) => {
@@ -194,11 +195,7 @@ export default function MaintenanceScreen() {
                   </AppText>
                   <AppText variant="caption" color={colors.mutedForeground}>
                     {pending.totalPending > 0
-                      ? `Next due ${formatDate(pending.nextDueDate)} · ${
-                          pending.monthlyAmount
-                            ? formatCurrency(pending.monthlyAmount)
-                            : "—"
-                        } monthly`
+                      ? `Next due ${formatDate(pending.nextDueDate)} · ${flatGroups.length} ${flatGroups.length === 1 ? "flat" : "flats"}`
                       : "You have no outstanding maintenance."}
                   </AppText>
                 </View>
@@ -236,14 +233,29 @@ export default function MaintenanceScreen() {
 
             {records.length > 0 ? (
               <View style={{ gap: spacing.md }}>
-                {records.map((record) => (
-                  <BillListItem
-                    key={record._id}
-                    record={record}
-                    onPay={() => openPayment(record)}
-                    onInvoice={() => router.push(`/invoice/${record._id}`)}
-                    onDownloadPdf={() => handleDownloadInvoicePdf(record._id)}
-                  />
+                {flatGroups.map((group) => (
+                  <Card key={group.key} style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md }}>
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <AppText variant="body" weight="700">{group.label}</AppText>
+                        <AppText variant="caption" color={colors.mutedForeground}>
+                          {group.records.length} {group.records.length === 1 ? "invoice" : "invoices"} · Outstanding {formatCurrency(group.totalPending)}
+                        </AppText>
+                      </View>
+                      <ReceiptText size={18} color={colors.primary} />
+                    </View>
+                    <View style={{ gap: spacing.md }}>
+                      {group.records.map((record) => (
+                        <BillListItem
+                          key={record._id}
+                          record={record}
+                          onPay={() => openPayment(record)}
+                          onInvoice={() => router.push(`/invoice/${record._id}`)}
+                          onDownloadPdf={() => handleDownloadInvoicePdf(record._id)}
+                        />
+                      ))}
+                    </View>
+                  </Card>
                 ))}
               </View>
             ) : (
@@ -307,4 +319,33 @@ export default function MaintenanceScreen() {
       />
     </>
   );
+}
+
+type FlatMaintenanceGroup = {
+  key: string;
+  label: string;
+  totalPending: number;
+  records: MaintenanceRecord[];
+};
+
+function groupByFlat(records: MaintenanceRecord[]): FlatMaintenanceGroup[] {
+  const groups = new Map<string, FlatMaintenanceGroup>();
+
+  for (const record of records) {
+    const key = record.flatId || record.flatNumber || "unassigned";
+    const label = [record.buildingName, record.wingName, record.flatNumber]
+      .filter(Boolean)
+      .join(" · ") || "Flat details unavailable";
+    const group = groups.get(key) ?? { key, label, totalPending: 0, records: [] };
+    group.records.push(record);
+    group.totalPending += Number(record.pendingAmount ?? 0);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].map((group) => ({
+    ...group,
+    records: [...group.records].sort(
+      (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(),
+    ),
+  }));
 }
