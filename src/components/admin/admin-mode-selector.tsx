@@ -32,8 +32,8 @@ const MODE_CONFIG: Record<AdminMode, ModeConfig> = {
     icon: User,
   },
   society: {
-    label: "Society admin",
-    description: "Manage members, flats, billing, maintenance rates, reports and operations.",
+    label: "Society workspace",
+    description: "Open the features allowed by your active society role.",
     icon: Building2,
   },
   platform: {

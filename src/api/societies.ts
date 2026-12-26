@@ -29,20 +29,53 @@ export type SocietyRoleApplication = {
   applicationType: "resident" | "role";
   status: "pending" | "under_review" | "approved" | "rejected" | "cancelled" | "revoked";
   reason?: string;
-  applicant?: { name: string; email: string; phone?: string };
+  applicantId?: string;
+  applicant?: { _id?: string; name: string; email: string; phone?: string };
+  society?: { _id: string; name: string };
+  contact?: string;
+  reviewedAt?: string | null;
   createdAt?: string;
   reviewReason?: string;
 };
 
-export async function getRoleApplications(mine = false): Promise<SocietyRoleApplication[]> {
+export type AvailableRole = {
+  role: string;
+  label: string;
+  description: string;
+  responsibilities: string[];
+  permissions: string[];
+  open: boolean;
+  pending: boolean;
+};
+
+export type RoleApplicationOptions = {
+  society: { _id: string; name: string };
+  currentRole: string;
+  roles: AvailableRole[];
+};
+
+export async function getRoleApplications(
+  mine = false,
+  status?: SocietyRoleApplication["status"]
+): Promise<SocietyRoleApplication[]> {
+  const params = new URLSearchParams();
+  if (mine) params.set("mine", "1");
+  if (status) params.set("status", status);
   const response = await api.get<ApiEnvelope<{ applications?: SocietyRoleApplication[] }>>(
-    `/societies/role-applications${mine ? "?mine=1" : ""}`
+    `/societies/role-applications${params.toString() ? `?${params.toString()}` : ""}`
   );
   return response.data.applications ?? [];
 }
 
+export async function getRoleApplicationOptions(): Promise<RoleApplicationOptions> {
+  const response = await api.get<ApiEnvelope<RoleApplicationOptions>>(
+    "/societies/role-applications?options=1"
+  );
+  return response.data;
+}
+
 export async function submitRoleApplication(input: {
-  inviteCode: string;
+  inviteCode?: string;
   requestedRole: string;
   reason?: string;
   contact?: string;

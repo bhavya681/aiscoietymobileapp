@@ -88,6 +88,10 @@ export async function updateAdminMaintenance(
   return response.data.maintenance;
 }
 
+export async function deleteAdminMaintenance(id: string): Promise<void> {
+  await api.delete(`/admin/maintenance/${id}`);
+}
+
 export async function getFinancialSummary() {
   const response = await api.get('/admin/financial-summary');
   return response.data;

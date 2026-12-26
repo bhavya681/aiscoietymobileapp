@@ -113,12 +113,11 @@ const SOCIETY_TABS: (SocietyOverviewTab & { key: SocietyTabKey })[] = [
   { key: "residents", label: "Members", icon: Users },
   { key: "structure", label: "Buildings & flats", icon: Building2 },
   { key: "assignments", label: "Flat requests", icon: ReceiptText },
-  { key: "roleApplications", label: "Role applications", icon: ClipboardList },
+  { key: "roleApplications", label: "Role requests", icon: ClipboardList },
   { key: "financeControls", label: "Finance controls", icon: Wallet },
   { key: "security", label: "Security & Watchmen", icon: ShieldCheck },
   { key: "maintenanceConfig", label: "Maintenance rates", icon: ReceiptText },
   { key: "pricing", label: "Pricing plans", icon: Layers3 },
-  { key: "transfer", label: "Transfer admin", icon: User },
   { key: "bulk", label: "Bulk billing", icon: ReceiptText },
   { key: "flatBilling", label: "Flat billing", icon: Home },
   { key: "interest", label: "Interest", icon: TrendingUp },
@@ -151,7 +150,7 @@ function societyTabsForRole(role: ReturnType<typeof getActiveMembershipRole>) {
   if (role === "owner" || role === "admin") return SOCIETY_TABS;
   if (role === "chairman" || role === "secretary") return SOCIETY_TABS.filter((item) => item.key !== "transfer");
   const allowed: Record<string, SocietyTabKey[]> = {
-    treasurer: ["overview", "bills", "payments", "financeControls", "pricing", "interest", "penalty", "reports", "charts", "security", "audit"],
+    treasurer: ["overview", "bills", "payments", "financeControls", "pricing", "interest", "penalty", "reports", "charts", "security", "audit", "roleApplications"],
     accountant: ["overview", "ledger", "bills", "payments", "financeControls", "maintenanceConfig", "pricing", "bulk", "flatBilling", "interest", "penalty", "reports", "charts", "audit"],
     internal_auditor: ["overview", "reports", "charts", "audit"],
     external_auditor: ["overview", "reports", "charts", "audit"],
@@ -159,6 +158,12 @@ function societyTabsForRole(role: ReturnType<typeof getActiveMembershipRole>) {
   };
   const keys = new Set(allowed[role ?? ""] ?? []);
   return SOCIETY_TABS.filter((item) => keys.has(item.key));
+}
+
+function currentTabIsAllowed(tab: string, mode: AdminMode, societyTabs: { key: SocietyTabKey }[]) {
+  if (mode === "society") return societyTabs.some((item) => item.key === tab);
+  if (mode === "platform") return PLATFORM_TABS.some((item) => item.key === tab);
+  return false;
 }
 
 const STATUS_FILTERS = [
@@ -181,7 +186,7 @@ function compactCurrency(value: number): string {
 
 export default function AdminScreen({ initialMode }: { initialMode?: AdminMode } = {}) {
   const router = useRouter();
-  const routeParams = useLocalSearchParams<{ mode?: string }>();
+  const routeParams = useLocalSearchParams<{ mode?: string; tab?: string }>();
   const { colors, spacing, radius } = useAppTheme();
   const me = useAuthStore((state) => state.user);
   const persistedAdminMode = useAuthStore((state) => state.adminMode);
@@ -228,6 +233,13 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
   const deleteMutation = useDeleteUser();
 
   const societyTabs = useMemo(() => societyTabsForRole(myRole), [myRole]);
+
+  useEffect(() => {
+    const requestedTab = routeParams.tab;
+    if (!requestedTab || !currentTabIsAllowed(requestedTab, adminMode, societyTabs)) return;
+    const timer = setTimeout(() => setTab(requestedTab as TabKey), 0);
+    return () => clearTimeout(timer);
+  }, [adminMode, routeParams.tab, societyTabs]);
   
   let currentTabs: { key: TabKey; label: string; icon?: any }[];
   
@@ -519,7 +531,7 @@ export default function AdminScreen({ initialMode }: { initialMode?: AdminMode }
     );
   }
 
-  if (!canManage && !platformAdmin) return null;
+  if (!societyWorkspace && !platformAdmin) return null;
 
   const activeError = tab === "ledger" ? maintenanceQuery.error : tab === "residents" ? usersQuery.error : null;
   const activeRefetch = tab === "ledger" ? maintenanceQuery.refetch : tab === "residents" ? usersQuery.refetch : undefined;

@@ -111,7 +111,7 @@ export async function getSecurityFlats() {
   return response.data.flats ?? [];
 }
 
-export async function createVisitorRequest(input: { flatId: string; visitorName: string; visitorPhone?: string; deliveryCompany?: string; purpose?: string }) {
+export async function createVisitorRequest(input: { flatId: string; visitorName: string; visitorPhone?: string; deliveryCompany?: string; deliveryCategory?: "visitor" | "delivery"; purpose?: string }) {
   const response = await api.post<ApiEnvelope<{ request: VisitorRequest }>>("/security/visitors", input);
   return response.data.request;
 }

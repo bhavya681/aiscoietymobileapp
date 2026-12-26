@@ -20,7 +20,7 @@ const MODE_OPTIONS: {
   requires: "none" | "society" | "platform";
 }[] = [
   { mode: "resident", label: "My Account", icon: User, requires: "none" },
-  { mode: "society", label: "Society Admin", icon: Building2, requires: "society" },
+  { mode: "society", label: "Society workspace", icon: Building2, requires: "society" },
   { mode: "platform", label: "Platform Admin", icon: Grid, requires: "platform" },
 ];
 

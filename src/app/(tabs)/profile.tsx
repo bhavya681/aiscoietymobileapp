@@ -7,6 +7,7 @@ import {
   Palette,
   Sun,
   Trash2,
+  UserPlus,
   UserPen,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
@@ -31,7 +32,7 @@ import { APP_NAME } from "@/constants/config";
 import { SOCIETY } from "@/constants/society";
 import { accentOptions } from "@/constants/theme";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canUseSocietyWorkspace, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 import { errorMessage } from "@/utils/errors";
 
@@ -153,6 +154,13 @@ export default function ProfileScreen() {
           onPress={() => router.push("/my-flats")}
           last
         />
+        <ListRow
+          title="Apply for a role"
+          subtitle="Request committee access in your active society"
+          icon={UserPlus}
+          onPress={() => router.push("/role-applications" as never)}
+          last
+        />
       </Card>
 
       <SectionHeader title="Account" />
@@ -192,14 +200,14 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      {canManageActiveSociety(user) || isPlatformAdmin(user) ? (
+      {canUseSocietyWorkspace(user) || isPlatformAdmin(user) ? (
         <>
           <SectionHeader title="Administration" />
           <Card style={{ padding: spacing.md, gap: spacing.md }}>
             <AdminModeSelector
               currentMode={adminMode}
               onChange={handleWorkspaceChange}
-              isSocietyAdmin={canManageActiveSociety(user)}
+              isSocietyAdmin={canUseSocietyWorkspace(user)}
               isPlatformAdmin={isPlatformAdmin(user)}
               activeSociety={user.activeSociety}
               societyCount={user.societies?.length ?? 0}

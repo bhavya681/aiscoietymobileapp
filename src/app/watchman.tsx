@@ -14,12 +14,14 @@ import { ScrollScreen } from "@/components/common/screen";
 import { ScreenHeader } from "@/components/common/screen-header";
 import { TextField } from "@/components/common/text-field";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useAuthStore } from "@/store/auth-store";
 import { errorMessage } from "@/utils/errors";
 import { enqueueGuardLocation, getCurrentGuardPosition, startGuardLocationTracking, stopGuardLocationTracking, flushGuardLocationQueue, isGuardLocationTracking } from "@/services/guard-location";
 
 export default function WatchmanRoute() {
   const router = useRouter();
   const { colors, spacing, radius } = useAppTheme();
+  const refreshProfile = useAuthStore((state) => state.refreshProfile);
   const [duty, setDuty] = useState<GuardDuty>(null);
   const [checkpoints, setCheckpoints] = useState<PatrolCheckpoint[]>([]);
   const [token, setToken] = useState("");
@@ -33,7 +35,7 @@ export default function WatchmanRoute() {
 
   const load = async () => {
     setLoading(true); setError(null);
-    try { const [currentDuty, rows] = await Promise.all([getCurrentGuardDuty(), getPatrolCheckpoints()]); setDuty(currentDuty); setCheckpoints(rows); setTracking(await isGuardLocationTracking()); await flushGuardLocationQueue(); }
+    try { await refreshProfile(); const [currentDuty, rows] = await Promise.all([getCurrentGuardDuty(), getPatrolCheckpoints()]); setDuty(currentDuty); setCheckpoints(rows); setTracking(await isGuardLocationTracking()); await flushGuardLocationQueue(); }
     catch (caught) { setError(errorMessage(caught)); }
     finally { setLoading(false); }
   };

@@ -1,5 +1,5 @@
-import { FileText, Search, Download, Edit3, Plus, AlertTriangle, CheckCircle2, Clock } from "lucide-react-native";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FileText, Search, Download, Edit3, Plus, Trash2, AlertTriangle, CheckCircle2, Clock } from "lucide-react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 
@@ -18,12 +18,13 @@ import { TextField } from "@/components/common/text-field";
 import { SkeletonList } from "@/components/common/skeleton";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useSocietyBills } from "@/features/billing/queries";
-import { useAdminUsers } from "@/features/admin/queries";
+import { useAdminUsers, useDeleteAdminMaintenance } from "@/features/admin/queries";
 import type { Bill, BillStatus } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency, formatMonth } from "@/utils/format";
 import { getAuthToken } from "@/api/client";
 import { downloadInvoicePdf } from "@/utils/pdf";
+import { useToast } from "@/store/toast-store";
 
 type BillFilterStatus = "all" | "open" | "paid" | "overdue";
 type SocietyBill = Bill & { source?: "bill" | "maintenance" };
@@ -52,6 +53,8 @@ export function SocietyBillsScreen({ onBack, onCreate }: { onBack: () => void; o
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<BillEditTarget | null>(null);
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceEditTarget | null>(null);
+  const deleteMaintenance = useDeleteAdminMaintenance();
+  const toast = useToast();
 
   const billsQuery = useSocietyBills();
   const membersQuery = useAdminUsers();
@@ -109,6 +112,21 @@ export function SocietyBillsScreen({ onBack, onCreate }: { onBack: () => void; o
       reason: bill.reason,
       status: bill.status,
     });
+  };
+
+  const handleDeleteMaintenance = (bill: SocietyBill) => {
+    if (bill.source !== "maintenance" || bill.status === "paid") return;
+    Alert.alert("Delete maintenance record?", "This removes the unpaid maintenance record for this resident.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => deleteMaintenance.mutate(bill._id, {
+          onSuccess: () => toast.add({ tone: "success", title: "Maintenance deleted", message: "The record was removed." }),
+          onError: (error) => toast.add({ tone: "error", title: "Could not delete", message: errorMessage(error) }),
+        }),
+      },
+    ]);
   };
 
   const loading = billsQuery.isLoading && billsQuery.data === undefined;
@@ -235,8 +253,10 @@ export function SocietyBillsScreen({ onBack, onCreate }: { onBack: () => void; o
                     s={s}
                     onView={handleView}
                     onEdit={handleEdit}
+                    onDelete={handleDeleteMaintenance}
                     onDownload={handleDownload}
                     downloading={downloadingId === item._id}
+                    deleting={deleteMaintenance.isPending && deleteMaintenance.variables === item._id}
                   />
                 ))}
               </View>
@@ -245,12 +265,12 @@ export function SocietyBillsScreen({ onBack, onCreate }: { onBack: () => void; o
         )}
       </View>
       <BillEditSheet key={editing?.billId ?? "closed"} target={editing} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />
-      <MaintenanceEditSheet key={editingMaintenance?.maintenanceId ?? "maintenance-closed"} target={editingMaintenance} onClose={() => setEditingMaintenance(null)} onSaved={() => setEditingMaintenance(null)} />
+      <MaintenanceEditSheet key={editingMaintenance?.maintenanceId ?? "maintenance-closed"} target={editingMaintenance} onClose={() => setEditingMaintenance(null)} onSaved={() => { setEditingMaintenance(null); toast.add({ tone: "success", title: "Maintenance updated", message: "The record was updated." }); }} />
     </Screen>
   );
 }
 
-function BillRow({ bill, residentName, colors, spacing, radius, s, onView, onEdit, onDownload, downloading }: { bill: SocietyBill; residentName?: string; colors: any; spacing: any; radius: any; s: any; onView: (record: SocietyBill) => void; onEdit: (record: SocietyBill) => void; onDownload: (record: SocietyBill) => void; downloading: boolean }) {
+function BillRow({ bill, residentName, colors, spacing, radius, s, onView, onEdit, onDelete, onDownload, downloading, deleting }: { bill: SocietyBill; residentName?: string; colors: any; spacing: any; radius: any; s: any; onView: (record: SocietyBill) => void; onEdit: (record: SocietyBill) => void; onDelete: (record: SocietyBill) => void; onDownload: (record: SocietyBill) => void; downloading: boolean; deleting: boolean }) {
   const statusMeta = billStatusMeta(bill.status);
   const toneColors: Record<string, { color: string; bg: string }> = {
     success: { color: colors.success, bg: colors.successSoft },
@@ -294,6 +314,7 @@ function BillRow({ bill, residentName, colors, spacing, radius, s, onView, onEdi
       <View style={s.billActions}>
         <Button label="View" variant="ghost" size="sm" icon={FileText} onPress={() => onView(bill)} />
         {!isPaid ? <Button label="Edit" variant="ghost" size="sm" icon={Edit3} onPress={() => onEdit(bill)} /> : null}
+        {bill.source === "maintenance" && !isPaid ? <Button label="Delete" variant="ghost" size="sm" icon={Trash2} onPress={() => onDelete(bill)} loading={deleting} /> : null}
         <Button label="Download" variant="ghost" size="sm" icon={Download} onPress={() => onDownload(bill)} loading={downloading} />
       </View>
     </Card>

@@ -2,6 +2,7 @@
 
 import {
   createMaintenance,
+  deleteAdminMaintenance,
   deleteUser,
   getAdminCharts,
   getFinancialSummary,
@@ -123,6 +124,19 @@ export function useUpdateAdminMaintenance() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.all });
       queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+    },
+  });
+}
+
+export function useDeleteAdminMaintenance() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteAdminMaintenance,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
     },
   });
 }

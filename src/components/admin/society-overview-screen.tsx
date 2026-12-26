@@ -29,7 +29,7 @@ import { MetricTile } from "@/components/dashboard/metric-tile";
 import { useAdminCharts, useAdminSummary, useFinancialSummary } from "@/features/admin/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import type { AdminMode } from "@/store/auth-store";
-import { canManageActiveSociety, canUseSocietyWorkspace, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canUseSocietyWorkspace, getActiveMembershipRole, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency } from "@/utils/format";
 
@@ -81,7 +81,6 @@ export function SocietyOverviewScreen({
 }: SocietyOverviewProps) {
   const { colors, spacing, radius } = useAppTheme();
   const me = useAuthStore((state) => state.user);
-  const canManage = canManageActiveSociety(me);
   const platformAdmin = isPlatformAdmin(me);
   const membershipRole = getActiveMembershipRole(me);
   const summary = useFinancialSummary();
@@ -102,14 +101,16 @@ export function SocietyOverviewScreen({
   const collectionRate = billedPaise > 0 ? (collectedPaise / billedPaise) * 100 : Number(data.collectionRate ?? data.collectionPercentage ?? 0);
   const points = Array.isArray(chartData.points) ? chartData.points : Array.isArray(chartData.periods) ? chartData.periods : [];
   const societyName = me?.activeSociety?.name ?? "Active society";
-  const roleLabel = membershipRole === "owner" ? "Owner" : membershipRole === "admin" ? "Admin" : "Resident";
+  const roleLabel = membershipRole
+    ? membershipRole.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase())
+    : "Resident";
 
-  if (!canManage) {
+  if (!canUseSocietyWorkspace(me)) {
     return (
       <Screen>
-        <ScreenHeader padded showBack title="Society Admin" subtitle="Society workspace" onBack={onBack} />
+        <ScreenHeader padded showBack title="Society workspace" subtitle="Role-based society access" onBack={onBack} />
         <Card style={{ margin: spacing.xl }}>
-          <EmptyState icon={ShieldCheck} title="Society admin access only" description="This workspace is limited to the owner or admins of the active society." actionLabel="Go back" onAction={onBack} />
+          <EmptyState icon={ShieldCheck} title="Society role access required" description="Join a society or request an available role to open this workspace." actionLabel="Go back" onAction={onBack} />
         </Card>
       </Screen>
     );
@@ -117,7 +118,7 @@ export function SocietyOverviewScreen({
 
   return (
     <Screen>
-      <ScreenHeader padded showBack eyebrow="Society Administration" title={societyName} subtitle="Manage this society only" onBack={onBack} />
+      <ScreenHeader padded showBack eyebrow="Society workspace" title={societyName} subtitle="Features for your active role" onBack={onBack} />
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.huge, gap: spacing.lg }}>
         {onModeChange ? (
           <AdminModeSelector currentMode={currentMode} onChange={onModeChange} isSocietyAdmin={canUseSocietyWorkspace(me)} isPlatformAdmin={platformAdmin} activeSociety={me?.activeSociety} societyCount={me?.societies?.length ?? 0} />

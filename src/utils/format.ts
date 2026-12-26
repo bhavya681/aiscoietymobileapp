@@ -155,7 +155,7 @@ export function roleLabel(role: AccountRole): string {
 export function membershipRoleLabel(role: MembershipRole): string {
   const labels: Record<MembershipRole, string> = {
     owner: "Owner",
-    admin: "Society admin",
+    admin: "Legacy administrator",
     chairman: "Chairman",
     secretary: "Secretary",
     treasurer: "Treasurer",

@@ -35,7 +35,7 @@ import {
 } from "@/features/maintenance/queries";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { canManageActiveSociety, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
+import { canUseSocietyWorkspace, isPlatformAdmin, useAuthStore } from "@/store/auth-store";
 import type { MaintenanceRecord } from "@/types/api";
 import { errorMessage } from "@/utils/errors";
 import { formatCurrency } from "@/utils/format";
@@ -187,13 +187,13 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {canManageActiveSociety(user) || isPlatformAdmin(user) ? (
+      {canUseSocietyWorkspace(user) || isPlatformAdmin(user) ? (
         <View style={{ marginBottom: spacing.md, gap: spacing.md }}>
           <Card style={{ padding: spacing.md, gap: spacing.md }}>
             <AdminModeSelector
               currentMode={adminMode}
               onChange={handleWorkspaceChange}
-              isSocietyAdmin={canManageActiveSociety(user)}
+              isSocietyAdmin={canUseSocietyWorkspace(user)}
               isPlatformAdmin={isPlatformAdmin(user)}
               activeSociety={user?.activeSociety}
               societyCount={user?.societies?.length ?? 0}

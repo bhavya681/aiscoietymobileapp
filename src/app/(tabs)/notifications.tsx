@@ -29,6 +29,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const { colors, spacing } = useAppTheme();
   const user = useAuthStore((state) => state.user);
+  const refreshProfile = useAuthStore((state) => state.refreshProfile);
 
   const notificationsQuery = useNotifications({ limit: 50 });
   const unreadCount = useUnreadNotificationCount();
@@ -93,6 +94,20 @@ export default function NotificationsScreen() {
 
   const handleNotificationPress = (notification: Notification) => {
     handleMarkRead(notification);
+    if (notification.type.includes("role") || notification.relatedType === "role_application") {
+      void (async () => {
+        const refreshed = await refreshProfile().catch(() => null);
+        const activeRole = refreshed?.activeSociety?.role ?? user?.activeSociety?.role;
+        if (notification.type === "role_application.approved" && activeRole === "watchman") {
+          router.push("/watchman" as never);
+        } else if (activeRole && ["owner", "admin", "chairman", "secretary", "treasurer"].includes(activeRole)) {
+          router.push("/admin?mode=society&tab=roleApplications");
+        } else {
+          router.push("/role-applications" as never);
+        }
+      })();
+      return;
+    }
     if (notification.relatedId && notification.relatedType) {
       if (notification.relatedType === "maintenance") {
         router.push(`/invoice/${notification.relatedId}`);

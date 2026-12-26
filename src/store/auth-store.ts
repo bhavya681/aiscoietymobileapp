@@ -186,7 +186,7 @@ export function getActiveMembershipRole(user: Profile | null): MembershipRole | 
 
 export function canManageActiveSociety(user: Profile | null): boolean {
   const role = getActiveMembershipRole(user);
-  return role === "owner" || role === "admin" || role === "chairman" || role === "secretary";
+  return role === "owner" || role === "admin" || role === "chairman" || role === "secretary" || role === "treasurer";
 }
 
 export function canUseSocietyWorkspace(user: Profile | null): boolean {
@@ -201,9 +201,9 @@ export function isPlatformAdmin(user: Profile | null): boolean {
 export function resolveAdminMode(user: Profile | null, requested: AdminMode): AdminMode {
   if (requested === "resident") return "resident";
   if (requested === "platform" && isPlatformAdmin(user)) return "platform";
-  if (requested === "society" && canManageActiveSociety(user)) return "society";
+  if (requested === "society" && canUseSocietyWorkspace(user)) return "society";
   if (isPlatformAdmin(user)) return "platform";
-  if (canManageActiveSociety(user)) return "society";
+  if (canUseSocietyWorkspace(user)) return "society";
   return "resident";
 }
 
